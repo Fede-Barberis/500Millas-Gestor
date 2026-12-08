@@ -1,7 +1,7 @@
 import { Edit2, Trash2, AlertCircle, Package, TrendingUp } from "lucide-react";
 import sinImg from "/assets/img/default.webp";
 import ConfirmModal from "../components/ModalConfirmacion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function ProductoCard({ producto, onDelete, onEdit, movimientos }) {
     const [modalOpen, setModalOpen] = useState(false);
@@ -28,8 +28,15 @@ export default function ProductoCard({ producto, onDelete, onEdit, movimientos }
         GAL_COMUN_PAQUETE: "/assets/img/gc-1-IRd1IuRs.jpg",
         GAL_SEMILLAS_PAQUETE: "/assets/img/gcs-1-Boappfqz.webp",
     };
-    const imagen = producto.imagen || imagenesPorPresentacion[producto.Presentacion?.codigo] || sinImg;
-    const usaImagenPorDefecto = imagen === sinImg || imagen === "/assets/img/default.webp";
+    const codigoPresentacion = producto.Presentacion?.codigo;
+    const imagen = imagenesPorPresentacion[codigoPresentacion] || producto.imagen || sinImg;
+    const [mostrarImagenRespaldo, setMostrarImagenRespaldo] = useState(false);
+    useEffect(() => {
+        setMostrarImagenRespaldo(false);
+    }, [producto.id_producto, producto.imagen, codigoPresentacion]);
+
+    const imagenVisible = mostrarImagenRespaldo ? sinImg : imagen;
+    const usaImagenPorDefecto = imagenVisible === sinImg || imagenVisible === "/assets/img/default.webp";
     const encuadrePorPresentacion = {
         ALF_PAQUETE_COMUN: "object-cover object-[50%_72%] scale-[1.35] group-hover:scale-[1.45]",
         ALF_CAJA_PREMIUM: "object-cover object-[50%_82%] scale-[1.4] group-hover:scale-[1.5]",
@@ -40,7 +47,7 @@ export default function ProductoCard({ producto, onDelete, onEdit, movimientos }
     };
     const encuadreImagen = usaImagenPorDefecto
         ? "object-cover"
-        : (encuadrePorPresentacion[producto.Presentacion?.codigo] || "object-contain");
+        : (encuadrePorPresentacion[codigoPresentacion] || "object-contain");
     const movimientosSemana = movimientos?.movimientosTotales ?? 0;
 
     return (
@@ -49,10 +56,13 @@ export default function ProductoCard({ producto, onDelete, onEdit, movimientos }
                 <div className="flex min-w-0 items-center gap-4 sm:gap-5">
                     <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:h-32 sm:w-32">
                         <img
-                            src={imagen}
+                            src={imagenVisible}
                             alt={producto.nombre}
                             loading="lazy"
                             className={`h-full w-full ${encuadreImagen} transition-transform duration-300`}
+                            onError={() => {
+                                if (!mostrarImagenRespaldo && imagenVisible !== sinImg) setMostrarImagenRespaldo(true);
+                            }}
                         />
                         {stock <= 10 && (
                             <span className="absolute bottom-1.5 right-1.5 rounded-full bg-red-500 p-1 text-white shadow-sm" title={stock === 0 ? "Sin stock" : "Poco stock"}>

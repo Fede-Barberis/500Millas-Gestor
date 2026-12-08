@@ -17,7 +17,7 @@ const PROFILES = {
 const PRODUCTS = [
     { presentation: "ALF_PAQUETE_COMUN", article: "ALFAJOR", name: null, image: "/assets/img/pa-1-BBn00qZt.webp", required: true },
     { presentation: "ALF_CAJA_PREMIUM", article: "ALFAJOR", name: "Caja premium", image: "/assets/img/ca-1-CcZbLTVE.webp", required: false },
-    { presentation: "ALF_MEDIA_DOCENA", article: "ALFAJOR", name: "Media docena", image: null, required: false },
+    { presentation: "ALF_MEDIA_DOCENA", article: "ALFAJOR", name: "Media docena", image: "/assets/img/alfajores.jpg", required: false },
     { presentation: "ALF_INDIVIDUAL", article: "ALFAJOR", name: "Alfajor individual", image: "/assets/img/alfajor-1.webp", required: false },
     { presentation: "GAL_COMUN_PAQUETE", article: "GALLETA_COMUN", name: null, image: "/assets/img/gc-1-IRd1IuRs.jpg", required: true },
     { presentation: "GAL_SEMILLAS_PAQUETE", article: "GALLETA_SEMILLAS", name: null, image: "/assets/img/gcs-1-Boappfqz.webp", required: true }
