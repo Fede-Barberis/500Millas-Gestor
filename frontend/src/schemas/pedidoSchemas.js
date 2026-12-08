@@ -9,6 +9,7 @@ export const pedidoSchema = yup.object().shape({
                 id_producto: yup.string().required("Selecciona un producto"),
                 cantidad: yup.number()
                     .typeError("Debe ser un número")
+                    .integer("La cantidad debe ser un número entero de presentaciones")
                     .positive("Debe ser mayor a 0")
                     .required("La cantidad es obligatoria"),
                 precio_unitario: yup.number()

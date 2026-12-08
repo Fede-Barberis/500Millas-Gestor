@@ -1,14 +1,16 @@
-import { Package, Plus } from "lucide-react";
+import { ArrowLeftRight, Package, Plus } from "lucide-react";
 import { useState } from "react";
 import { useProductoData } from "../hooks/useProductoData.js";
 import ProductoCard from "../components/ProductoCard.jsx";
 import ProductoForm from "../components/ProductoForm.jsx";
 import { Loading, ErrorMessage } from "../components/Loading.jsx";
+import ConvertirStockModal from "../components/ConvertirStockModal.jsx";
 
 export default function Productos() {
     const { productos, loading, error, deleteProducto, modificarProducto, movimientos, reload } = useProductoData();
     const [modalOpen, setModalOpen] = useState(false);
     const [productoAEditar, setProductoAEditar] = useState(null);
+    const [conversionOpen, setConversionOpen] = useState(false);
 
     const abrirModalCrear = () => {
         setProductoAEditar(null); // Limpiar datos de edición
@@ -28,6 +30,7 @@ export default function Productos() {
     if (loading) return <Loading />;
     if (error) return <ErrorMessage error={error} />;
 
+
     return (
         <div className="px-6 py-2 space-y-4">
             
@@ -42,13 +45,14 @@ export default function Productos() {
                     </p>
                 </div>
                 
-                <button
-                    onClick={abrirModalCrear}
-                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-heading font-semibold rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-300 shadow-md hover:shadow-lg"
-                >
-                    <Plus className="w-5 h-5" />
-                    Agregar Producto
-                </button>
+                <div className="flex flex-wrap justify-center gap-3">
+                    <button onClick={() => setConversionOpen(true)} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-3 font-heading font-semibold text-white shadow-md transition-all hover:from-amber-600 hover:to-orange-600 hover:shadow-lg">
+                        <ArrowLeftRight className="h-5 w-5" />Convertir stock
+                    </button>
+                    <button onClick={abrirModalCrear} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-3 font-heading font-semibold text-white shadow-md transition-all duration-300 hover:from-blue-700 hover:to-blue-800 hover:shadow-lg">
+                        <Plus className="h-5 w-5" />Agregar Producto
+                    </button>
+                </div>
             </div>
 
             {/* Cards de productos */}
@@ -85,6 +89,7 @@ export default function Productos() {
             )}
 
             <div className='space-y-0'>
+                {conversionOpen && <ConvertirStockModal productos={productos} onClose={() => setConversionOpen(false)} onConverted={reload} />}
                 {modalOpen && (
                     <ProductoForm
                         productos={productos}

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Package, TrendingUp, Calendar, Activity, AlertCircle } from 'lucide-react';
+import { Package, TrendingUp, Calendar, Activity } from 'lucide-react';
+import calcularTapasProduccion from '../utils/calcularTapasProduccion';
 
 export default function EstadisticasProduccion({ producciones, productos = [] }) {
     
@@ -12,9 +13,10 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
                 detalles.push({
                     id_produccion: p.id_produccion,
                     fecha: p.fecha,
+                    id_producto: d.id_producto,
                     producto: d.Producto?.nombre,
                     cantidad: d.cantidad,
-                    tapas: d.tapas || 0,
+                    tapas: calcularTapasProduccion(p, d),
                     lote: d.lote
                 });
             });
@@ -39,8 +41,9 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
         produccionesMes.forEach(p => {
             p.DetalleProduccions?.forEach(d => {
                 detallesMes.push({
-                    tapas: d.tapas || 0,
-                    producto: d.Producto?.nombre
+                    tapas: calcularTapasProduccion(p, d),
+                    producto: d.Producto?.nombre,
+                    id_producto: d.id_producto
                 });
             });
         });
@@ -51,44 +54,55 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
         // 3. ESTADÍSTICAS POR PRODUCTO (TOTAL)
         const porProducto = {};
         detalles.forEach(d => {
-            if (!d.producto) return;
-            
-            if (!porProducto[d.producto]) {
-                porProducto[d.producto] = {
+            if (d.id_producto == null || !d.producto) return;
+            const id = Number(d.id_producto);
+            if (!porProducto[id]) {
+                porProducto[id] = {
+                    nombre: d.producto,
                     cantidad: 0,
                     tapas: 0,
                     producciones: 0
                 };
             }
-            porProducto[d.producto].cantidad += parseFloat(d.cantidad || 0);
-            porProducto[d.producto].tapas += d.tapas;
-            porProducto[d.producto].producciones += 1;
+            porProducto[id].cantidad += parseFloat(d.cantidad || 0);
+            porProducto[id].tapas += d.tapas;
+            porProducto[id].producciones += 1;
         });
 
         // 3.1 ESTADÍSTICAS POR PRODUCTO (SOLO MES ACTUAL)
         const porProductoMes = {};
         detallesMes.forEach(d => {
-            if (!d.producto) return;
-            
-            if (!porProductoMes[d.producto]) {
-                porProductoMes[d.producto] = {
+            if (d.id_producto == null || !d.producto) return;
+            const id = Number(d.id_producto);
+            if (!porProductoMes[id]) {
+                porProductoMes[id] = {
                     tapas: 0
                 };
             }
-            porProductoMes[d.producto].tapas += d.tapas;
+            porProductoMes[id].tapas += d.tapas;
         });
 
-        // Ordenar productos por cantidad de tapas
-        const productosOrdenados = Object.entries(porProducto)
-            .map(([producto, data]) => [
-                producto, 
-                {
-                    ...data,
-                    tapasMes: porProductoMes[producto]?.tapas || 0
-                }
-            ])
-            .sort((a, b) => b[1].tapas - a[1].tapas)
-            .slice(0, 3); // Top 3 productos
+        const prioridadPresentacion = {
+            ALF_PAQUETE_COMUN: 1,
+            ALF_CAJA_PREMIUM: 2,
+            ALF_MEDIA_DOCENA: 3,
+            ALF_INDIVIDUAL: 4,
+            GAL_COMUN_PAQUETE: 5,
+            GAL_SEMILLAS_PAQUETE: 6
+        };
+        const productosConocidos = productos.map((producto) => ({
+            id: Number(producto.id_producto),
+            nombre: producto.nombre,
+            codigo: producto.Presentacion?.codigo,
+            data: porProducto[Number(producto.id_producto)] || { cantidad: 0, tapas: 0, producciones: 0 }
+        }));
+        const idsConocidos = new Set(productosConocidos.map((producto) => producto.id));
+        const productosHistoricos = Object.entries(porProducto)
+            .filter(([id]) => !idsConocidos.has(Number(id)))
+            .map(([id, data]) => ({ id: Number(id), nombre: data.nombre, data }));
+        const productosOrdenados = [...productosConocidos, ...productosHistoricos]
+            .sort((a, b) => (prioridadPresentacion[a.codigo] || 99) - (prioridadPresentacion[b.codigo] || 99) || a.id - b.id)
+            .map(({ id, nombre, data }) => [id, nombre, { ...data, tapasMes: porProductoMes[id]?.tapas || 0 }]);
 
         // 4. COMPARACIÓN CON MES ANTERIOR
         const mesAnterior = mesActual === 0 ? 11 : mesActual - 1;
@@ -102,7 +116,7 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
         const detallesMesAnterior = [];
         produccionesMesAnterior.forEach(p => {
             p.DetalleProduccions?.forEach(d => {
-                detallesMesAnterior.push({ tapas: d.tapas || 0 });
+                detallesMesAnterior.push({ tapas: calcularTapasProduccion(p, d) });
             });
         });
 
@@ -127,7 +141,7 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
             porcentajeCambio,
             promedioDiario
         };
-    }, [producciones]);
+    }, [producciones, productos]);
 
     // Función para obtener nombre del mes
     const getNombreMes = () => {
@@ -204,7 +218,7 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
                 </div>
             </div>
 
-            {/* TARJETAS POR PRODUCTO (TOP 3) */}
+            {/* TARJETAS POR SKU */}
             {stats.productosOrdenados.length > 0 && (
                 <div>
                     <div className="flex items-center gap-2 mb-4">
@@ -214,59 +228,52 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
                         </h3>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {stats.productosOrdenados.map(([producto, data], idx) => {
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        {stats.productosOrdenados.map(([idProducto, producto, data], idx) => {
                             const colores = [
                                 'from-indigo-500 to-indigo-600',
                                 'from-violet-500 to-violet-600',
-                                'from-fuchsia-500 to-fuchsia-600'
+                                'from-fuchsia-500 to-fuchsia-600',
+                                'from-sky-500 to-sky-600',
+                                'from-teal-500 to-teal-600',
+                                'from-rose-500 to-rose-600'
                             ];
 
                             return (
                                 <div 
-                                    key={producto}
-                                    className={`bg-gradient-to-br ${colores[idx]} rounded-lg p-5 text-white`}
+                                    key={idProducto}
+                                    className={`bg-gradient-to-br ${colores[idx % colores.length]} rounded-xl p-4 text-white shadow-md`}
                                 >
-                                    <div className="flex items-start justify-between mb-3">
-                                        <div className="bg-white bg-opacity-20 rounded-full p-2">
-                                            <Package className="w-5 h-5" />
+                                    <div className="flex min-h-[78px] items-center justify-between gap-3">
+                                        <div className="shrink-0">
+                                            <div className="mb-0.5 text-[11px] font-medium uppercase tracking-wide opacity-75">Total general</div>
+                                            <div className="text-3xl font-bold leading-none">{data.tapas.toLocaleString()}</div>
+                                            <div className="mt-1 text-[11px] opacity-75">tapas producidas</div>
                                         </div>
-                                        <span className="text-xs bg-white bg-opacity-20 px-2 py-1 rounded-full">
-                                            #{idx + 1}
-                                        </span>
-                                    </div>
-                                    
-                                    <div className="font-semibold mb-3 text-lg opacity-90">
-                                        {producto}
-                                    </div>
-
-                                    {/* Total General */}
-                                    <div className="mb-3">
-                                        <div className="text-xs opacity-75 mb-1">Total General</div>
-                                        <div className="text-3xl font-bold">
-                                            {data.tapas.toLocaleString()}
-                                        </div>
-                                        <div className="text-xs opacity-75 mt-1">
-                                            tapas producidas
+                                        <div className="min-w-0 flex-1 text-right">
+                                            <div className="mb-1 flex items-center justify-end gap-2">
+                                                <Package className="h-4 w-4 shrink-0 opacity-80" />
+                                                <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold">#{idx + 1}</span>
+                                            </div>
+                                            <div className="ml-auto line-clamp-2 max-w-[220px] text-base font-semibold leading-tight" title={producto}>{producto}</div>
                                         </div>
                                     </div>
 
-                                    {/* Total del Mes */}
-                                    <div className="bg-white bg-opacity-20 rounded-lg p-3 mb-3">
-                                        <div className="text-xs opacity-90 mb-1">
-                                            {getNombreMes()}
+                                    <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-white/15 px-3 py-2 text-xs">
+                                        <div className="min-w-0">
+                                            <div className="opacity-80">{getNombreMes()}</div>
+                                            <div className="font-bold">{data.tapasMes.toLocaleString()} <span className="font-normal opacity-80">tapas</span></div>
                                         </div>
-                                        <div className="text-2xl font-bold">
-                                            {data.tapasMes.toLocaleString()}
+                                        <div className="h-8 w-px bg-white/25" />
+                                        <div className="text-center">
+                                            <div className="opacity-80">Cantidad</div>
+                                            <div className="font-bold">{data.cantidad.toFixed(0)}</div>
                                         </div>
-                                        <div className="text-xs opacity-75 mt-1">
-                                            tapas este mes
+                                        <div className="h-8 w-px bg-white/25" />
+                                        <div className="text-right">
+                                            <div className="opacity-80">Producciones</div>
+                                            <div className="font-bold">{data.producciones}</div>
                                         </div>
-                                    </div>
-                                    
-                                    <div className="flex items-center justify-between text-sm opacity-75 border-t border-white border-opacity-20 pt-3">
-                                        <span>Cantidad: {data.cantidad.toFixed(0)}</span>
-                                        <span>{data.producciones} prod.</span>
                                     </div>
                                 </div>
                             );

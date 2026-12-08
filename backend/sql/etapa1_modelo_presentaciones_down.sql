@@ -1,0 +1,6 @@
+-- DEPRECATED / NO EJECUTAR.
+-- La reversión SQL antigua eliminaba columnas y tablas sin distinguir datos
+-- preexistentes ni validar dependencias. No es una reversión segura.
+-- El ejecutor actual solo permite --rollback con estado aplicado y catálogo
+-- intacto, y restaura el snapshot de estructura conocido.
+-- Consultar backend/sql/ETAPA1_PRESENTACIONES_RECUPERACION.md.

@@ -201,7 +201,8 @@ const ventaController = {
         try {
             const { fecha, persona, id_pedido, tipo, isPagado, detalles } = req.body;
 
-            const tiposValidos = ["venta", "donacion", "cajas_negras", "consumo_propio"];
+            if (tipo === "cajas_negras") throw new Error("Cajas negras ya no es un tipo de operación; selecciona Caja premium de alfajores como producto.");
+            const tiposValidos = ["venta", "donacion", "consumo_propio"];
             const tipoNormalizado = tiposValidos.includes(tipo) ? tipo : "venta";
 
             if (!fecha || !persona || !Array.isArray(detalles) || detalles.length === 0) {
@@ -234,6 +235,7 @@ const ventaController = {
 
             // Validación final
             for (const item of productosNormalizados) {
+                if (!Number.isInteger(item.cantidad) || item.cantidad <= 0) throw new Error("Las cantidades vendidas deben ser unidades enteras mayores que cero.");
                 const productoBD = await Producto.findByPk(item.id_producto, { transaction });
 
                 if (!productoBD) {
@@ -556,6 +558,8 @@ const ventaController = {
 
             // Recorrer detalles nuevos
             for (const nuevo of detalles) {
+                const cantidadNueva = Number(nuevo.cantidad);
+                if (!Number.isInteger(cantidadNueva) || cantidadNueva <= 0) throw new Error("Las cantidades vendidas deben ser unidades enteras mayores que cero.");
                 const viejo = mapViejos.get(nuevo.id_producto);
 
                 const detallePrecio = esGratis ? 0 : Number(nuevo.precio);
@@ -565,7 +569,7 @@ const ventaController = {
                     await VentaDetalle.create({
                         id_venta,
                         id_producto: nuevo.id_producto,
-                        cantidad: nuevo.cantidad,
+                        cantidad: cantidadNueva,
                         precio: detallePrecio
                     }, { transaction });
 
@@ -579,7 +583,7 @@ const ventaController = {
 
                 } else {
                     // Producto ya existía → comprobar diferencia de cantidad
-                    const diff = nuevo.cantidad - viejo.cantidad;
+                    const diff = cantidadNueva - Number(viejo.cantidad);
 
                     if (diff !== 0) {
                         if (diff > 0) {
@@ -591,7 +595,7 @@ const ventaController = {
 
                     // Actualizar el detalle
                     await viejo.update({
-                        cantidad: nuevo.cantidad,
+                        cantidad: cantidadNueva,
                         precio: detallePrecio
                     }, { transaction });
 

@@ -21,6 +21,17 @@ function qty(value) {
     });
 }
 
+function nombrePdf(value = "") {
+    return String(value)
+        .replace(/\bgalletitas\b/gi, (word) => word[0] === word[0].toUpperCase() ? "Galletas" : "galletas")
+        .replace(/\bgalletita\b/gi, (word) => word[0] === word[0].toUpperCase() ? "Galleta" : "galleta");
+}
+
+function equivalenciaBasePdf(item) {
+    const unidad = nombrePdf(item.unidadBase || "unidades");
+    return `${qty(item.equivalenciaBase)} ${unidad}`;
+}
+
 function ensureSpace(doc, y, needed) {
     if (y + needed > doc.page.height - 40) {
         doc.addPage();
@@ -30,12 +41,21 @@ function ensureSpace(doc, y, needed) {
 }
 
 function drawHeader(doc, mes, anio) {
-    doc.rect(35, 30, doc.page.width - 70, 36).fill("#7C2D12");
-    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(14)
-        .text("Planilla de Resultados Mensuales", 45, 43);
-    doc.fillColor("#374151").font("Helvetica").fontSize(10)
-        .text(`Mes: ${MESES[mes - 1]} ${anio}`, 40, 75)
-        .text(`Generado: ${new Date().toLocaleString("es-AR")}`, 40, 89);
+    const x = 35;
+    const width = doc.page.width - 70;
+    doc.roundedRect(x, 25, width, 78, 12).fill("#172554");
+    doc.roundedRect(x, 25, 7, 78, 3).fill("#38BDF8");
+    doc.fillColor("#BAE6FD").font("Helvetica-Bold").fontSize(8)
+        .text("500 MILLAS  /  GESTIÓN", 52, 40);
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(17)
+        .text("Resultados mensuales", 52, 54);
+    doc.fillColor("#DBEAFE").font("Helvetica").fontSize(9)
+        .text(`Período: ${MESES[mes - 1]} ${anio}`, 52, 80);
+    doc.fillColor("#DBEAFE").font("Helvetica").fontSize(8)
+        .text(`Generado ${new Date().toLocaleString("es-AR")}`, x + width - 180, 83, {
+            width: 165,
+            align: "right"
+        });
 }
 
 function drawTableHeader(doc, y, columns, color) {
@@ -43,11 +63,30 @@ function drawTableHeader(doc, y, columns, color) {
     const totalWidth = columns.reduce((sum, c) => sum + c.width, 0);
     let cursorX = x;
 
-    doc.rect(x, y, totalWidth, 24).fill(color);
+    doc.roundedRect(x, y, totalWidth, 25, 5).fill(color);
     doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(8);
 
     columns.forEach((col) => {
-        doc.text(col.label, cursorX + 5, y + 8, {
+        doc.text(col.label, cursorX + 6, y + 9, {
+            width: col.width - 10,
+            align: col.align || "left"
+        });
+        cursorX += col.width;
+    });
+
+    return y + 25;
+}
+
+function drawTableRow(doc, y, columns, row, striped) {
+    const x = 40;
+    const totalWidth = columns.reduce((sum, c) => sum + c.width, 0);
+    let cursorX = x;
+
+    doc.rect(x, y, totalWidth, 24).fill(striped ? "#F1F5F9" : "#FFFFFF");
+    doc.fillColor("#334155").font("Helvetica").fontSize(8);
+
+    columns.forEach((col) => {
+        doc.text(String(row[col.key] ?? ""), cursorX + 6, y + 8, {
             width: col.width - 10,
             align: col.align || "left"
         });
@@ -57,23 +96,11 @@ function drawTableHeader(doc, y, columns, color) {
     return y + 24;
 }
 
-function drawTableRow(doc, y, columns, row, striped) {
-    const x = 40;
-    const totalWidth = columns.reduce((sum, c) => sum + c.width, 0);
-    let cursorX = x;
-
-    doc.rect(x, y, totalWidth, 22).fill(striped ? "#FEF3C7" : "#FFFFFF");
-    doc.fillColor("#111827").font("Helvetica").fontSize(8);
-
-    columns.forEach((col) => {
-        doc.text(String(row[col.key] ?? ""), cursorX + 5, y + 7, {
-            width: col.width - 10,
-            align: col.align || "left"
-        });
-        cursorX += col.width;
-    });
-
-    return y + 22;
+function drawSectionTitle(doc, title, y) {
+    doc.roundedRect(40, y, 4, 16, 2).fill("#0EA5E9");
+    doc.fillColor("#0F172A").font("Helvetica-Bold").fontSize(10)
+        .text(title, 52, y + 2);
+    return y + 23;
 }
 
 function generarPdfReporte({
@@ -95,63 +122,81 @@ function generarPdfReporte({
         const doc = new PDFDocument({ margin: 35, size: "A4" });
         const stream = fs.createWriteStream(ruta);
         doc.pipe(stream);
+        doc.on("pageAdded", () => {
+            doc.fillColor("#64748B").font("Helvetica-Bold").fontSize(7)
+                .text(`RESULTADOS MENSUALES  ·  ${MESES[mes - 1]} ${anio}`, 40, 20);
+            doc.moveTo(40, 34).lineTo(doc.page.width - 40, 34)
+                .lineWidth(0.6).strokeColor("#CBD5E1").stroke();
+        });
 
         drawHeader(doc, mes, anio);
-        let y = 114;
+        let y = 119;
 
-        doc.fillColor("#111827").font("Helvetica-Bold").fontSize(11)
-            .text("1) Produccion, ventas e ingresos por producto", 40, y);
-        y += 16;
+        y = drawSectionTitle(doc, "01  Producción, ventas e ingresos por producto", y);
 
         const colsFinanzas = [
-            { key: "producto", label: "Producto", width: 170, align: "left" },
-            { key: "cantidadProducida", label: "Prod.", width: 75, align: "right" },
-            { key: "cantidadVendida", label: "Vta.", width: 75, align: "right" },
-            { key: "cantidadTapas", label: "Tapas", width: 75, align: "right" },
-            { key: "ingresos", label: "Ingresos ($)", width: 125, align: "right" }
+            { key: "producto", label: "Producto", width: 115, align: "left" },
+            { key: "cantidadProducida", label: "Producción", width: 75, align: "right" },
+            { key: "cantidadVendida", label: "Ventas", width: 65, align: "right" },
+            { key: "equivalenciaBase", label: "Equiv. base", width: 90, align: "right" },
+            { key: "cantidadTapas", label: "Tapas", width: 65, align: "right" },
+            { key: "ingresos", label: "Ingresos ($)", width: 105, align: "right" }
         ];
 
-        y = drawTableHeader(doc, y, colsFinanzas, "#991B1B");
+        y = drawTableHeader(doc, y, colsFinanzas, "#1D4ED8");
         resumenPorProducto.forEach((item, idx) => {
-            y = ensureSpace(doc, y, 24);
+            y = ensureSpace(doc, y, 26);
             y = drawTableRow(doc, y, colsFinanzas, {
-                producto: item.producto,
+                producto: nombrePdf(item.producto),
                 cantidadProducida: qty(item.cantidadProducida),
                 cantidadVendida: qty(item.cantidadVendida),
+                equivalenciaBase: equivalenciaBasePdf(item),
                 cantidadTapas: qty(item.cantidadTapas),
                 ingresos: money(item.ingresos)
             }, idx % 2 === 0);
         });
 
-        y = ensureSpace(doc, y, 94);
-        y += 8;
+        y = ensureSpace(doc, y, 91);
+        y += 10;
         const summaryW = doc.page.width - 80;
-        doc.rect(40, y, summaryW, 62).fill("#ECFCCB");
-        doc.fillColor("#14532D").font("Helvetica-Bold").fontSize(10)
-            .text(`Ingreso total productos: $${money(totalIngresos)}`, 50, y + 10)
-            .text(`Gasto total insumos: $${money(totalEgresosInsumos)}`, 50, y + 28)
-            .text(`Diferencia (ganado - gastado): $${money(diferenciaMes)}`, 50, y + 46);
-        y += 76;
+        doc.roundedRect(40, y, summaryW, 66, 8).fill("#EFF6FF");
+        doc.roundedRect(40, y, summaryW, 66, 8).lineWidth(0.7).stroke("#BFDBFE");
+        const summaryGap = 12;
+        const summaryColW = (summaryW - 32 - summaryGap * 2) / 3;
+        const summaryItems = [
+            ["Ingresos", `$${money(totalIngresos)}`],
+            ["Gastos de insumos", `$${money(totalEgresosInsumos)}`],
+            ["Diferencia", `$${money(diferenciaMes)}`]
+        ];
+        summaryItems.forEach(([label, value], index) => {
+            const sx = 52 + index * (summaryColW + summaryGap);
+            doc.fillColor("#64748B").font("Helvetica-Bold").fontSize(7)
+                .text(label.toUpperCase(), sx, y + 14, { width: summaryColW });
+            doc.fillColor(index === 2 ? "#047857" : "#1E3A8A")
+                .font("Helvetica-Bold").fontSize(10)
+                .text(value, sx, y + 32, { width: summaryColW });
+        });
+        y += 80;
 
         y = ensureSpace(doc, y, 180);
-        doc.fillColor("#111827").font("Helvetica-Bold").fontSize(11)
-            .text("2) Acumulado mensual en unidades (Alf x12 / Galletas x48)", 40, y);
-        y += 16;
+        y = drawSectionTitle(doc, "02  Acumulado mensual por artículo", y);
+        doc.fillColor("#64748B").font("Helvetica").fontSize(7)
+            .text("Alfajores: 3 tapas por unidad base  ·  Galletas: 48 por paquete", 40, y - 3, { align: "right", width: summaryW });
 
         const colsAcumulado = [
             { key: "mes", label: "Mes", width: 45, align: "left" },
-            { key: "docenasAlfajoresMes", label: "Alf Doc", width: 58, align: "right" },
-            { key: "alfajoresUnidadesMes", label: "Alf x12", width: 58, align: "right" },
-            { key: "docenasGalletasConSemillaMes", label: "GCS Bol", width: 58, align: "right" },
-            { key: "galletasConSemillaUnidadesMes", label: "GCS x48", width: 58, align: "right" },
-            { key: "docenasGalletasSinSemillaMes", label: "GSS Bol", width: 58, align: "right" },
-            { key: "galletasSinSemillaUnidadesMes", label: "GSS x48", width: 58, align: "right" },
+            { key: "docenasAlfajoresMes", label: "Alf doc eq.", width: 58, align: "right" },
+            { key: "alfajoresUnidadesMes", label: "Alf unid.", width: 58, align: "right" },
+            { key: "docenasGalletasConSemillaMes", label: "GCS paq.", width: 58, align: "right" },
+            { key: "galletasConSemillaUnidadesMes", label: "GCS unid.", width: 58, align: "right" },
+            { key: "docenasGalletasSinSemillaMes", label: "GSS paq.", width: 58, align: "right" },
+            { key: "galletasSinSemillaUnidadesMes", label: "GSS unid.", width: 58, align: "right" },
             { key: "tapasMes", label: "Tapas Mes", width: 70, align: "right" }
         ];
 
-        y = drawTableHeader(doc, y, colsAcumulado, "#1D4ED8");
+        y = drawTableHeader(doc, y, colsAcumulado, "#0F766E");
         resumenMensualAcumulado.forEach((item, idx) => {
-            y = ensureSpace(doc, y, 24);
+            y = ensureSpace(doc, y, 26);
             y = drawTableRow(doc, y, colsAcumulado, {
                 mes: (MESES[item.mes - 1] || item.mes).slice(0, 3).toLowerCase(),
                 docenasAlfajoresMes: qty(item.docenasAlfajoresMes),
@@ -190,15 +235,23 @@ function generarPdfReporte({
         );
         const ultimo = resumenMensualAcumulado[resumenMensualAcumulado.length - 1] || {};
 
-        y = ensureSpace(doc, y, 92);
-        y += 8;
+        y = ensureSpace(doc, y, 90);
+        y += 10;
         const acumuladoW = doc.page.width - 80;
-        doc.rect(40, y, acumuladoW, 66).fill("#DBEAFE");
-        doc.fillColor("#1E3A8A").font("Helvetica-Bold").fontSize(9)
-            .text(`Acumulado al ultimo mes - Alfajores: ${qty(totalDocenasAlf)} doc / ${qty(totalUnidadesAlf)} un`, 50, y + 10)
-            .text(`Acumulado al ultimo mes - Galletas C/S: ${qty(totalDocenasGcs)} bol / ${qty(totalUnidadesGcs)} un`, 50, y + 26)
-            .text(`Acumulado al ultimo mes - Galletas S/S: ${qty(totalDocenasGss)} bol / ${qty(totalUnidadesGss)} un`, 50, y + 42)
-            .text(`Tapas acumuladas: ${qty(ultimo.tapasAcumulado || 0)}`, 390, y + 42);
+        doc.roundedRect(40, y, acumuladoW, 76, 8).fill("#F0FDFA");
+        doc.roundedRect(40, y, acumuladoW, 76, 8).lineWidth(0.7).stroke("#99F6E4");
+        doc.fillColor("#0F766E").font("Helvetica-Bold").fontSize(8)
+            .text("ACUMULADO AL ÚLTIMO MES", 52, y + 10);
+        doc.fillColor("#334155").font("Helvetica").fontSize(8)
+            .text(`Alfajores: ${qty(totalDocenasAlf)} doc / ${qty(totalUnidadesAlf)} un`, 52, y + 28)
+            .text(`Galletas con semillas: ${qty(totalDocenasGcs)} paquetes / ${qty(totalUnidadesGcs)} un`, 52, y + 43)
+            .text(`Galletas comunes: ${qty(totalDocenasGss)} paquetes / ${qty(totalUnidadesGss)} un`, 52, y + 58);
+        doc.roundedRect(390, y + 42, 145, 24, 6).fill("#CCFBF1");
+        doc.fillColor("#115E59").font("Helvetica-Bold").fontSize(8)
+            .text(`Tapas acumuladas: ${qty(ultimo.tapasAcumulado || 0)}`, 398, y + 50, {
+                width: 129,
+                align: "center"
+            });
 
         doc.end();
         stream.on("finish", () => resolve(nombreArchivo));

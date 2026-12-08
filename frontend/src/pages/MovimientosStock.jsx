@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, Search } from "lucide-react";
+import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, Filter, Search } from "lucide-react";
 import { getMovimientosStock } from "../api/stockMovimientoApi";
 
 const fechaCorta = (value) => value ? new Date(value).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }) : "—";
@@ -34,43 +34,46 @@ export default function MovimientosStock() {
                 <div className="inline-flex items-center gap-2 rounded-xl bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700"><ArrowLeftRight size={17} /> {datos.total} movimientos</div>
             </header>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-                <div className="mb-4 flex items-center justify-between">
-                    <div>
-                        <h2 className="text-sm font-bold text-slate-700">Filtros</h2>
-                        <p className="mt-0.5 text-xs text-slate-400">Encontrá movimientos por artículo, tipo o período.</p>
+            <section className="overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 via-white to-blue-50/70 shadow-sm">
+                <div className="mb-4 flex items-center justify-between px-4 pt-4 md:px-5 md:pt-5">
+                    <div className="flex items-center gap-3">
+                        <span className="rounded-xl bg-white p-2.5 text-indigo-600 shadow-sm ring-1 ring-indigo-100"><Filter className="h-4 w-4" /></span>
+                        <div>
+                            <h2 className="text-sm font-bold text-slate-800">Filtros</h2>
+                            <p className="mt-0.5 text-xs text-slate-500">Encontrá movimientos por artículo, tipo o período.</p>
+                        </div>
                     </div>
                     {(filtros.buscar || filtros.clase || filtros.tipo || filtros.desde || filtros.hasta) && (
-                        <button type="button" onClick={() => setFiltros({ buscar: "", clase: "", tipo: "", desde: "", hasta: "", pagina: 1 })} className="text-xs font-semibold text-blue-600 transition hover:text-blue-800">Limpiar filtros</button>
+                        <button type="button" onClick={() => setFiltros({ buscar: "", clase: "", tipo: "", desde: "", hasta: "", pagina: 1 })} className="rounded-lg bg-white/80 px-3 py-2 text-xs font-semibold text-indigo-700 shadow-sm ring-1 ring-indigo-100 transition hover:bg-white hover:text-indigo-900">Limpiar filtros</button>
                     )}
                 </div>
-                <div className="grid grid-cols-1 gap-x-4 gap-y-4 md:grid-cols-6 xl:grid-cols-12">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-4 border-t border-indigo-100/80 px-4 py-5 md:grid-cols-6 md:px-5 xl:grid-cols-12">
                     <label className="text-xs font-semibold text-slate-500 md:col-span-3 xl:col-span-5">
                         Buscar
                         <span className="relative mt-1.5 block">
                             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                            <input value={filtros.buscar} onChange={(e) => actualizarFiltro("buscar", e.target.value)} placeholder="Artículo, motivo o referencia" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm font-normal text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+                            <input value={filtros.buscar} onChange={(e) => actualizarFiltro("buscar", e.target.value)} placeholder="Artículo, motivo o referencia" className="h-11 w-full rounded-xl border border-slate-200 bg-white/90 pl-9 pr-3 text-sm font-normal text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
                         </span>
                     </label>
                     <label className="text-xs font-semibold text-slate-500 md:col-span-3 xl:col-span-3">
                         Tipo de artículo
-                        <select value={filtros.clase} onChange={(e) => actualizarFiltro("clase", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100">
+                        <select value={filtros.clase} onChange={(e) => actualizarFiltro("clase", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white/90 px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
                             <option value="">Todos los artículos</option><option value="producto">Productos</option><option value="materia_prima">Materias primas</option>
                         </select>
                     </label>
                     <label className="text-xs font-semibold text-slate-500 md:col-span-3 xl:col-span-4">
                         Tipo de movimiento
-                        <select value={filtros.tipo} onChange={(e) => actualizarFiltro("tipo", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100">
+                        <select value={filtros.tipo} onChange={(e) => actualizarFiltro("tipo", e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white/90 px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100">
                             <option value="">Todos los movimientos</option><option value="produccion">Producción</option><option value="venta">Ventas</option><option value="compra_mp">Compras de MP</option><option value="consumo_receta">Consumo de receta</option><option value="consumo_extra">Consumo extra</option><option value="ajuste_manual">Ajustes manuales</option><option value="anulacion_venta">Anulaciones de venta</option>
                         </select>
                     </label>
                     <label className="text-xs font-semibold text-slate-500 md:col-span-3 xl:col-span-3">
                         Fecha desde
-                        <input type="date" value={filtros.desde} onChange={(e) => actualizarFiltro("desde", e.target.value)} className="mt-1.5 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+                        <input type="date" value={filtros.desde} onChange={(e) => actualizarFiltro("desde", e.target.value)} className="mt-1.5 block h-11 w-full rounded-xl border border-slate-200 bg-white/90 px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
                     </label>
                     <label className="text-xs font-semibold text-slate-500 md:col-span-3 xl:col-span-3">
                         Fecha hasta
-                        <input type="date" value={filtros.hasta} onChange={(e) => actualizarFiltro("hasta", e.target.value)} className="mt-1.5 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+                        <input type="date" value={filtros.hasta} onChange={(e) => actualizarFiltro("hasta", e.target.value)} className="mt-1.5 block h-11 w-full rounded-xl border border-slate-200 bg-white/90 px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
                     </label>
                 </div>
             </section>

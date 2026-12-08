@@ -54,8 +54,10 @@ const start = async () => {
         //     console.warn("⚠️ DB sincronizada con FORCE");
         // }
 
+        // El esquema se administra con migraciones explícitas. La sincronización
+        // automática puede crear tablas incompletas antes de aplicar una migración.
         const shouldSyncModels =
-            process.env.DB_SYNC_ON_START === "true" ||
+            process.env.DB_SYNC_ON_START === "true" &&
             process.env.NODE_ENV !== "production";
 
         if (shouldSyncModels) {
@@ -63,7 +65,7 @@ const start = async () => {
             await db.sync();
             console.log("✅ Modelos sincronizados.");
         } else {
-            console.log("⏭️ db.sync omitido en producción.");
+            console.log("⏭️ db.sync omitido; las migraciones administran el esquema.");
         }
 
         app.listen(PORT, () => {

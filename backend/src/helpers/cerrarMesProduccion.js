@@ -10,7 +10,9 @@ import {
     Venta,
     Pedido,
     VentaDetalle,
-    CompraMP
+    CompraMP,
+    Presentacion,
+    ArticuloBase
 } from "../models/index.js";
 
 import generarPdfReporte from "./generarPdfReporte.js";
@@ -45,8 +47,11 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
     const fechaFin = new Date(anio, mes, 0, 23, 59, 59);
 
     const producciones = await Produccion.findAll({
-        where: { fecha: { [Op.between]: [fechaInicio, fechaFin] } },
-        include: [{ model: DetalleProduccion, include: [Producto] }],
+        where: { fecha: { [Op.between]: [fechaInicio, fechaFin] }, estado: "activa" },
+        include: [{
+            model: DetalleProduccion,
+            include: [{ model: Producto, include: [Presentacion, ArticuloBase] }]
+        }],
         transaction
     });
 
@@ -55,7 +60,11 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
     }
 
     const porProducto = new Map();
+    const porPresentacion = new Map();
     let totalTapasMes = 0;
+    let alfajoresLegacyDocenas = 0;
+    let galletasConSemillaLegacyPaquetes = 0;
+    let galletasSinSemillaLegacyPaquetes = 0;
 
     producciones.forEach((produccion) => {
         produccion.DetalleProduccions?.forEach((detalle) => {
@@ -69,16 +78,63 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
                 cantidadProducida: 0,
                 cantidadVendida: 0,
                 cantidadTapas: 0,
+                equivalenciaBase: 0,
+                unidadBase: detalle.Producto.ArticuloBase?.unidad_base || (esAlfajor(detalle.Producto) ? "alfajores" : "galletas"),
+                codigoPresentacion: detalle.Producto.Presentacion?.codigo || null,
                 ingresos: 0
             };
 
             const cantidad = Number(detalle.cantidad || 0);
-            const tapas = Number(detalle.tapas || 0);
+            const esAlfajorDetalle = esAlfajor(detalle.Producto);
+            const factorEquivalencia = esAlfajorDetalle
+                ? produccion.ruta_stock === "presentaciones_v1"
+                    ? Number(detalle.Producto.Presentacion?.factor_equivalencia || 0)
+                    : UNIDADES_POR_DOCENA
+                : UNIDADES_POR_BOLSA_GALLETA;
+            // El reporte calcula la métrica con la regla vigente: alfajor = 3 tapas
+            // por unidad base; galleta = 48 galletas por paquete, sin multiplicar por 3.
+            const tapas = esAlfajorDetalle
+                ? Math.round(cantidad * factorEquivalencia * 3)
+                : cantidad * UNIDADES_POR_BOLSA_GALLETA;
+
+            if (produccion.ruta_stock !== "presentaciones_v1") {
+                if (esAlfajor(detalle.Producto)) alfajoresLegacyDocenas += cantidad;
+                if (esGalletaConSemilla(detalle.Producto)) galletasConSemillaLegacyPaquetes += cantidad;
+                if (esGalletaSinSemilla(detalle.Producto)) galletasSinSemillaLegacyPaquetes += cantidad;
+            }
 
             actual.cantidadProducida += cantidad;
             actual.cantidadTapas += tapas;
+            actual.equivalenciaBase += cantidad * factorEquivalencia;
             totalTapasMes += tapas;
             porProducto.set(key, actual);
+
+            // El nuevo desglose usa factores únicamente para producciones creadas
+            // con la ruta de presentaciones; los registros legacy conservan su significado.
+            if (produccion.ruta_stock === "presentaciones_v1" && detalle.Producto.Presentacion) {
+                const producto = detalle.Producto;
+                const presentacion = producto.Presentacion;
+                const base = producto.ArticuloBase;
+                const factor = base?.tipo_producto === "GALLETAS"
+                    ? UNIDADES_POR_BOLSA_GALLETA
+                    : Number(presentacion.factor_equivalencia);
+                const articuloId = Number(producto.id_articulo_base ?? presentacion.id_articulo_base);
+                const itemKey = `${articuloId}:${presentacion.id_presentacion}`;
+                const item = porPresentacion.get(itemKey) ?? {
+                    id_articulo_base: articuloId,
+                    articulo: base?.nombre || producto.nombre,
+                    tipo_producto: base?.tipo_producto || producto.tipo_producto,
+                    unidad_base: base?.unidad_base || "unidades",
+                    id_presentacion: presentacion.id_presentacion,
+                    presentacion: presentacion.nombre,
+                    factor_equivalencia: factor,
+                    cantidadProducida: 0,
+                    unidadesBase: 0
+                };
+                item.cantidadProducida += cantidad;
+                item.unidadesBase += cantidad * factor;
+                porPresentacion.set(itemKey, item);
+            }
         });
     });
 
@@ -102,7 +158,8 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
             },
             {
                 model: Producto,
-                attributes: ["id_producto", "nombre", "tipo_producto"],
+                attributes: ["id_producto", "nombre", "tipo_producto", "id_articulo_base", "id_presentacion"],
+                include: [Presentacion, ArticuloBase],
                 required: true
             }
         ],
@@ -121,6 +178,9 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
             cantidadProducida: 0,
             cantidadVendida: 0,
             cantidadTapas: 0,
+                equivalenciaBase: 0,
+                unidadBase: producto.ArticuloBase?.unidad_base || (esAlfajor(producto) ? "alfajores" : "galletas"),
+                codigoPresentacion: producto.Presentacion?.codigo || null,
             ingresos: 0
         };
 
@@ -132,9 +192,23 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
         porProducto.set(key, actual);
     });
 
-    const resumenPorProducto = Array.from(porProducto.values()).sort((a, b) =>
-        a.producto.localeCompare(b.producto)
-    );
+    const ordenPresentacionesAlfajor = new Map([
+        ["ALF_PAQUETE_COMUN", 0],
+        ["ALF_CAJA_PREMIUM", 1],
+        ["ALF_MEDIA_DOCENA", 2],
+        ["ALF_INDIVIDUAL", 3]
+    ]);
+    const resumenPorProducto = Array.from(porProducto.values()).sort((a, b) => {
+        const ordenTipo = (producto) => producto.tipo_producto === "ALFAJOR" ? 0 : 1;
+        const diferenciaTipo = ordenTipo(a) - ordenTipo(b);
+        if (diferenciaTipo !== 0) return diferenciaTipo;
+        if (a.tipo_producto === "ALFAJOR" && b.tipo_producto === "ALFAJOR") {
+            const ordenA = ordenPresentacionesAlfajor.get(a.codigoPresentacion) ?? 4;
+            const ordenB = ordenPresentacionesAlfajor.get(b.codigoPresentacion) ?? 4;
+            if (ordenA !== ordenB) return ordenA - ordenB;
+        }
+        return a.producto.localeCompare(b.producto);
+    });
 
     const totalIngresos = resumenPorProducto.reduce((sum, item) => sum + item.ingresos, 0);
     const totalEgresosInsumos = Number(
@@ -145,17 +219,24 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
     );
     const diferenciaMes = totalIngresos - totalEgresosInsumos;
 
-    const docenasAlfajoresMes = resumenPorProducto
-        .filter((p) => esAlfajor(p))
-        .reduce((sum, p) => sum + Number(p.cantidadProducida || 0), 0);
+    const presentacionesAlfajores = Array.from(porPresentacion.values())
+        .filter((item) => item.tipo_producto === "ALFAJOR");
+    const presentacionesGalletasConSemilla = Array.from(porPresentacion.values())
+        .filter((item) => /c\/s|con semilla/i.test(item.articulo));
+    const presentacionesGalletasSinSemilla = Array.from(porPresentacion.values())
+        .filter((item) => /s\/s|sin semilla|com[uú]n/i.test(item.articulo));
+    const unidadesAlfajoresNuevas = presentacionesAlfajores
+        .reduce((sum, item) => sum + item.unidadesBase, 0);
+    const unidadesGalletasConSemillaNuevas = presentacionesGalletasConSemilla
+        .reduce((sum, item) => sum + item.unidadesBase, 0);
+    const unidadesGalletasSinSemillaNuevas = presentacionesGalletasSinSemilla
+        .reduce((sum, item) => sum + item.unidadesBase, 0);
 
-    const docenasGalletasConSemillaMes = resumenPorProducto
-        .filter((p) => esGalletaConSemilla(p))
-        .reduce((sum, p) => sum + Number(p.cantidadProducida || 0), 0);
-
-    const docenasGalletasSinSemillaMes = resumenPorProducto
-        .filter((p) => esGalletaSinSemilla(p))
-        .reduce((sum, p) => sum + Number(p.cantidadProducida || 0), 0);
+    const docenasAlfajoresMes = alfajoresLegacyDocenas + unidadesAlfajoresNuevas / UNIDADES_POR_DOCENA;
+    const docenasGalletasConSemillaMes = galletasConSemillaLegacyPaquetes + presentacionesGalletasConSemilla
+        .reduce((sum, item) => sum + item.cantidadProducida, 0);
+    const docenasGalletasSinSemillaMes = galletasSinSemillaLegacyPaquetes + presentacionesGalletasSinSemilla
+        .reduce((sum, item) => sum + item.cantidadProducida, 0);
 
     return {
         mes,
@@ -170,7 +251,9 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
         diferenciaMes,
         docenasAlfajoresMes,
         docenasGalletasConSemillaMes,
-        docenasGalletasSinSemillaMes
+        docenasGalletasSinSemillaMes,
+        galletasConSemillaUnidadesMes: galletasConSemillaLegacyPaquetes * UNIDADES_POR_BOLSA_GALLETA + unidadesGalletasConSemillaNuevas,
+        galletasSinSemillaUnidadesMes: galletasSinSemillaLegacyPaquetes * UNIDADES_POR_BOLSA_GALLETA + unidadesGalletasSinSemillaNuevas
     };
 }
 
@@ -187,8 +270,8 @@ async function construirDatosReporteMensual(mes, anio, transaction) {
         const m = await obtenerMetricasMes(mesIdx, anio, transaction, false);
 
         acumuladoAlfajoresUnidades += m.docenasAlfajoresMes * UNIDADES_POR_DOCENA;
-        acumuladoGalletasConSemillaUnidades += m.docenasGalletasConSemillaMes * UNIDADES_POR_BOLSA_GALLETA;
-        acumuladoGalletasSinSemillaUnidades += m.docenasGalletasSinSemillaMes * UNIDADES_POR_BOLSA_GALLETA;
+        acumuladoGalletasConSemillaUnidades += m.galletasConSemillaUnidadesMes;
+        acumuladoGalletasSinSemillaUnidades += m.galletasSinSemillaUnidadesMes;
         acumuladoTapas += m.totalTapasMes;
 
         resumenMensualAcumulado.push({
@@ -196,9 +279,9 @@ async function construirDatosReporteMensual(mes, anio, transaction) {
             docenasAlfajoresMes: m.docenasAlfajoresMes,
             alfajoresUnidadesMes: m.docenasAlfajoresMes * UNIDADES_POR_DOCENA,
             docenasGalletasConSemillaMes: m.docenasGalletasConSemillaMes,
-            galletasConSemillaUnidadesMes: m.docenasGalletasConSemillaMes * UNIDADES_POR_BOLSA_GALLETA,
+            galletasConSemillaUnidadesMes: m.galletasConSemillaUnidadesMes,
             docenasGalletasSinSemillaMes: m.docenasGalletasSinSemillaMes,
-            galletasSinSemillaUnidadesMes: m.docenasGalletasSinSemillaMes * UNIDADES_POR_BOLSA_GALLETA,
+            galletasSinSemillaUnidadesMes: m.galletasSinSemillaUnidadesMes,
             tapasMes: m.totalTapasMes,
             alfajoresUnidadesAcumulado: acumuladoAlfajoresUnidades,
             galletasConSemillaUnidadesAcumulado: acumuladoGalletasConSemillaUnidades,

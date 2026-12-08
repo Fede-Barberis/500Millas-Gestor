@@ -2,7 +2,10 @@ import {
     Producto, 
     Produccion, 
     DetalleProduccion, 
-    Receta
+    Receta,
+    ArticuloBase,
+    Presentacion,
+    ProduccionOperacion
 } from "../models/index.js";
 
 import db from "../config/database.js";
@@ -10,17 +13,33 @@ import db from "../config/database.js";
 import actualizarStockProducto from "../helpers/actualizarStockProducto.js";
 import { procesarReceta } from "../helpers/procesarReceta.js";
 import procesarConsumoExtra from "../helpers/procesarConsumoExtra.js";
+import { Op } from "sequelize";
+import { aplicarProduccionPresentacion, revertirOperacionProduccion, validarDetallesPresentacion } from "../helpers/produccionPresentaciones.js";
+
+async function produccionIncluyeAlfajores(detalles, transaction) {
+    const idsProducto = [...new Set(detalles.map((detalle) => Number(detalle.id_producto)).filter(Number.isInteger))];
+    if (idsProducto.length === 0) return false;
+
+    const productos = await Producto.findAll({
+        where: { id_producto: { [Op.in]: idsProducto } },
+        attributes: ["id_producto", "id_articulo_base"],
+        include: [{ model: ArticuloBase, attributes: ["tipo_producto"] }],
+        transaction
+    });
+    return productos.some((producto) => producto.ArticuloBase?.tipo_producto === "ALFAJOR");
+}
 
 const produccionController = {
 
     async getProduccion(req, res) {
         try {
             const producciones = await Produccion.findAll({
+                where: { estado: "activa" },
                 include: [
                     { model: Receta },
                     {
                         model: DetalleProduccion,
-                        include: [Producto]
+                        include: [{ model: Producto, include: [Presentacion, ArticuloBase] }]
                     }
                 ],
                 order: [["fecha", "DESC"]]
@@ -51,7 +70,7 @@ const produccionController = {
 
     async getProductos(req, res) {
         try {
-            const productos = await Producto.findAll();
+            const productos = await Producto.findAll({ where: { activo: true }, include: [{ model: ArticuloBase }, { model: Presentacion }] });
             res.json(productos);
         } catch (error) {
             console.error("Error en getProductos:", error);
@@ -73,45 +92,10 @@ const produccionController = {
                 throw new Error("Debes agregar al menos un producto");
             }
 
-            // Crear producción
-            const produccion = await Produccion.create(
-                { fecha, id_receta },
-                { transaction: t }
-            );
-
-            // Descontar receta base
-            await procesarReceta(id_receta, "sub", t, { tipo: "consumo_receta", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId });
-
-            // Crear detalles y actualizar stocks
-            for (const det of detalles) {
-                const { id_producto, cantidad, fch_vencimiento, lote } = det;
-                
-                const producto = await Producto.findByPk(id_producto, { transaction: t });
-
-                // Calcular tapas según tipo de producto
-                console.log("Producto:", producto.nombre, producto.tipo_producto);
-                let tapas = 0
-                if(producto.tipo_producto === "ALFAJOR"){
-                    tapas = cantidad * 12 * 3
-                } else if(producto.tipo_producto === "GALLETAS") {
-                    tapas = cantidad * 48;
-                }
-
-                await DetalleProduccion.create({
-                    id_produccion: produccion.id_produccion,
-                    id_producto,
-                    cantidad,
-                    tapas,
-                    fch_vencimiento,
-                    lote
-                }, { transaction: t });
-
-                // Producto terminado
-                await actualizarStockProducto(id_producto, cantidad, "add", t, { tipo: "produccion", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId });
-
-                // Consumos extra
-                await procesarConsumoExtra(id_producto, cantidad, "sub", t, { tipo: "consumo_extra", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId });
-            }
+            await validarDetallesPresentacion(detalles, t);
+            const incluyeDulceDeLeche = await produccionIncluyeAlfajores(detalles, t);
+            const produccion = await Produccion.create({ fecha, id_receta, desperdicio_ddl: incluyeDulceDeLeche, ruta_stock: "presentaciones_v1", estado: "activa" }, { transaction: t });
+            await aplicarProduccionPresentacion({ produccion, detalles, idReceta: id_receta, usuarioId: req.user?.userId, transaction: t });
 
             await t.commit();
 
@@ -138,17 +122,36 @@ const produccionController = {
                 throw new Error("Debes agregar al menos un producto");
             }
 
+            const incluyeDulceDeLeche = await produccionIncluyeAlfajores(detalles, t);
+
             const produccion = await Produccion.findByPk(id, {
                 include: [{ model: DetalleProduccion }],
-                transaction: t
+                transaction: t,
+                lock: t.LOCK.UPDATE
             });
 
             if (!produccion) {
                 throw new Error("Producción no encontrada");
             }
 
+            if (produccion.ruta_stock === "presentaciones_v1") {
+                await validarDetallesPresentacion(detalles, t);
+                await revertirOperacionProduccion(produccion, req.user?.userId, t);
+                await DetalleProduccion.destroy({ where: { id_produccion: id }, transaction: t });
+                const incluyeDdlNueva = await produccionIncluyeAlfajores(detalles, t);
+                await produccion.update({ fecha, id_receta, desperdicio_ddl: incluyeDdlNueva }, { transaction: t });
+                await aplicarProduccionPresentacion({ produccion, detalles, idReceta: id_receta, usuarioId: req.user?.userId, transaction: t });
+                await t.commit();
+                return res.json({ ok: true, message: "Producción actualizada correctamente" });
+            }
+
+            const idsHistoricos = new Set(produccion.DetalleProduccions.map((detalle) => Number(detalle.id_producto)));
+            if (detalles.some((detalle) => !idsHistoricos.has(Number(detalle.id_producto)))) {
+                throw new Error("No se pueden agregar nuevos SKU a una producción histórica; crea una producción nueva.");
+            }
+
             // Revertir stock
-            await procesarReceta(produccion.id_receta, "add", t, { tipo: "reversion_edicion_produccion", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId });
+            await procesarReceta(produccion.id_receta, "add", t, { tipo: "reversion_edicion_produccion", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId, incluyeDulceDeLeche: produccion.desperdicio_ddl !== false });
 
             for (const det of produccion.DetalleProduccions) {
                 await actualizarStockProducto(det.id_producto, det.cantidad, "sub", t, { tipo: "reversion_edicion_produccion", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId });
@@ -161,15 +164,17 @@ const produccionController = {
                 transaction: t
             });
 
-            await produccion.update({ fecha, id_receta }, { transaction: t });
+            await produccion.update({ fecha, id_receta, desperdicio_ddl: incluyeDulceDeLeche }, { transaction: t });
 
             // Aplicar nuevo stock
-            await procesarReceta(id_receta, "sub", t, { tipo: "consumo_receta", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId });
+            await procesarReceta(id_receta, "sub", t, { tipo: "consumo_receta", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId, incluyeDulceDeLeche });
 
             for (const det of detalles) {
                 const producto = det.Producto || await Producto.findByPk(det.id_producto);
 
-                const tapas = producto.nombre === "Alfajor"
+                const esAlfajor = producto.tipo_producto === "ALFAJOR"
+                    || String(producto.nombre || "").toLowerCase().includes("alfajor");
+                const tapas = esAlfajor
                     ? det.cantidad * 12 * 3
                     : det.cantidad * 48;
 
@@ -209,15 +214,23 @@ const produccionController = {
         try {
             const produccion = await Produccion.findByPk(id, {
                 include: [{ model: DetalleProduccion }],
-                transaction: t
+                transaction: t,
+                lock: t.LOCK.UPDATE
             });
 
             if (!produccion) {
                 throw new Error("Producción no encontrada");
             }
 
+            if (produccion.ruta_stock === "presentaciones_v1") {
+                await revertirOperacionProduccion(produccion, req.user?.userId, t);
+                await produccion.update({ estado: "anulada" }, { transaction: t });
+                await t.commit();
+                return res.json({ ok: true, message: "Producción anulada y stock revertido" });
+            }
+
             // Revertir stocks
-            await procesarReceta(produccion.id_receta, "add", t, { tipo: "anulacion_produccion", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId });
+            await procesarReceta(produccion.id_receta, "add", t, { tipo: "anulacion_produccion", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId, incluyeDulceDeLeche: produccion.desperdicio_ddl !== false });
 
             for (const det of produccion.DetalleProduccions) {
                 await actualizarStockProducto(det.id_producto, det.cantidad, "sub", t, { tipo: "anulacion_produccion", origenTipo: "produccion", origenId: produccion.id_produccion, usuarioId: req.user?.userId });

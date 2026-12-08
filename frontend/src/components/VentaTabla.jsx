@@ -72,6 +72,12 @@ export default function VentaTable({ ventas, productos, eliminarVenta, editarVen
                 const id = venta.id_venta;
                 const tipo = venta.tipo || "venta";
                 const labels = { venta: "Venta", donacion: "Donación", cajas_negras: "Cajas Negras", consumo_propio: "Consumo Propio" };
+                const typeBadgeStyles = {
+                    venta: "bg-emerald-100 text-emerald-800 ring-emerald-200",
+                    donacion: "bg-violet-100 text-violet-800 ring-violet-200",
+                    cajas_negras: "bg-slate-100 text-slate-700 ring-slate-200",
+                    consumo_propio: "bg-amber-100 text-amber-800 ring-amber-200"
+                };
                 const balance = obtenerSaldoVenta(venta);
                 const clienteIncompatible = clienteSeleccionado && venta.persona?.toLowerCase() !== clienteSeleccionado.toLowerCase();
                 const canSelect = !paid && balance > 0 && !clienteIncompatible;
@@ -81,7 +87,7 @@ export default function VentaTable({ ventas, productos, eliminarVenta, editarVen
                         {seleccionActiva && <td className="px-5 py-4"><input type="checkbox" checked={ventasSeleccionadas.includes(id)} disabled={!canSelect} onChange={() => onToggleSeleccion?.(venta)} aria-label={`Seleccionar venta ${id}`} className="h-4 w-4 accent-emerald-600" /></td>}
                         <td className="px-5 py-4 font-medium text-slate-900">{id}</td><td className="px-5 py-4"><span className="inline-flex items-center gap-2 text-slate-700"><Calendar className="w-4 h-4 text-slate-400" />{formatDate(venta.fecha)}</span></td>
                         <td className="px-5 py-4"><span className="inline-flex max-w-48 truncate rounded-full bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700">{venta.persona || "-"}</span></td><td className="px-5 py-4"><button onClick={() => toggleExpanded(id)} className="text-blue-700 hover:text-blue-900 hover:underline font-medium">{venta.detalles.length} {venta.detalles.length === 1 ? "producto" : "productos"}</button></td>
-                        <td className="px-5 py-4 font-semibold text-slate-900">{money(venta.total)}</td><td className="px-5 py-4"><span className="inline-flex rounded px-2 py-1 text-sm bg-green-100 text-green-800">{labels[tipo] || tipo}</span></td>
+                        <td className="px-5 py-4 font-semibold text-slate-900">{money(venta.total)}</td><td className="px-5 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-sm font-semibold ring-1 ${typeBadgeStyles[tipo] || "bg-blue-100 text-blue-800 ring-blue-200"}`}>{labels[tipo] || tipo}</span></td>
                         <td className="px-5 py-4"><span className={`inline-flex rounded px-2 py-1 text-sm ${paid ? "bg-green-100 text-green-800" : Number(venta.total_pagado || 0) > 0 ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}>{paid ? "Pagado" : Number(venta.total_pagado || 0) > 0 ? `Parcial · debe ${money(balance)}` : "Pendiente"}</span></td><td className="px-5 py-4 text-slate-700">{venta.id_pedido || "-"}</td>
                         <td className="px-5 py-4"><div className="flex max-w-56 flex-wrap gap-1">{(venta.recibos_asociados || []).length ? venta.recibos_asociados.map((recibo) => <span key={recibo.id_recibo} title={`${money(recibo.importe)} · ${formatDate(recibo.fecha_pago)}`} className="inline-flex rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">{recibo.numero || `REC-${String(recibo.id_recibo).padStart(6, "0")}`}</span>) : <span className="text-slate-400">—</span>}</div></td>
                         <td className="px-5 py-4">{venta.remito_asociado ? <span className="inline-flex rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800">{venta.remito_asociado.numero}</span> : <span className="text-slate-400">—</span>}</td>

@@ -1,0 +1,10 @@
+-- DEPRECATED / NO EJECUTAR.
+-- La versión anterior no tenía preflight suficiente y podía modificar el
+-- nombre del ID 4 aunque faltaran validaciones, además de no ser reanudable.
+-- Usar únicamente el ejecutor con perfiles y controles:
+--   node scripts/migrar-presentaciones-etapa1.js --profile=local --preflight
+--   node scripts/migrar-presentaciones-etapa1.js --profile=local --apply
+-- Para producción, revisar primero el perfil remoto y preparar respaldo;
+-- nunca cambiar IDs entre ambientes.
+-- Este archivo se conserva para evitar que documentación antigua parezca
+-- apuntar a un SQL manual seguro.

@@ -143,7 +143,7 @@ export default function MateriaPrimaTable({ materiaPrimas, comprasMp, eliminarMa
             header: "Conversion",
             cell: info => (
                 <span className="inline-block bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-sm font-semibold">
-                    x {info.getValue()}
+                    x {Number(info.getValue()).toFixed(0)}
                 </span>
             )
         }),        

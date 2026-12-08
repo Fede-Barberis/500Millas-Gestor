@@ -23,7 +23,10 @@ export async function procesarReceta(id_receta, operacion, transaction, contexto
         );
     }
 
-    const nombresDesperdicio = DESPERDICIO_MATERIA_PRIMA.map(item => item.nombre.toLowerCase());
+    const desperdiciosAplicables = DESPERDICIO_MATERIA_PRIMA.filter((item) =>
+        item.nombre !== "Dulce de Leche" || contexto.incluyeDulceDeLeche !== false
+    );
+    const nombresDesperdicio = desperdiciosAplicables.map(item => item.nombre.toLowerCase());
 
     const desperdicios = await MateriaPrima.findAll({
         where: where(
@@ -33,9 +36,9 @@ export async function procesarReceta(id_receta, operacion, transaction, contexto
         transaction
     });
 
-    if (desperdicios.length !== DESPERDICIO_MATERIA_PRIMA.length) {
+    if (desperdicios.length !== desperdiciosAplicables.length) {
         const encontrados = desperdicios.map(d => d.nombre.toLowerCase());
-        const faltantes = DESPERDICIO_MATERIA_PRIMA
+        const faltantes = desperdiciosAplicables
             .map(item => item.nombre.toLowerCase())
             .filter(nombre => !encontrados.includes(nombre));
         console.warn(
@@ -45,7 +48,7 @@ export async function procesarReceta(id_receta, operacion, transaction, contexto
     }
 
     for (const desperdicio of desperdicios) {
-        const configured = DESPERDICIO_MATERIA_PRIMA.find(
+        const configured = desperdiciosAplicables.find(
             item => item.nombre.toLowerCase() === desperdicio.nombre.toLowerCase()
         );
 

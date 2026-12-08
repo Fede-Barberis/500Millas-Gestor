@@ -26,6 +26,19 @@ const Producto = db.define('Producto', {
         type: DataTypes.ENUM("ALFAJOR", "GALLETAS"),
         allowNull: false
     },
+    id_articulo_base: {
+        type: DataTypes.INTEGER,
+        allowNull: true
+    },
+    id_presentacion: {
+        type: DataTypes.INTEGER,
+        allowNull: true
+    },
+    activo: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: true
+    },
 }, {
     tableName: "productos",
     timestamps: false

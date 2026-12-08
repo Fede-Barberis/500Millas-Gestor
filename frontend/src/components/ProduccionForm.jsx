@@ -262,9 +262,10 @@ export default function ProduccionForm({ recetas = [], productos = [], onCreated
                                             </label>
                                             <input
                                                 type="number"
-                                                step="0.01"
+                                                step={isEditing && initialData?.ruta_stock === "legacy" ? "0.01" : "1"}
+                                                min="1"
                                                 {...register(`detalles.${index}.cantidad`)}
-                                                placeholder="0.00"
+                                                placeholder={isEditing && initialData?.ruta_stock === "legacy" ? "0.00" : "Cantidad entera"}
                                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-sm"
                                             />
                                             {errors.detalles?.[index]?.cantidad && (

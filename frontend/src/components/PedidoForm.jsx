@@ -283,6 +283,15 @@ export default function PedidoForm({ productos = [], onClose, initialData, isEdi
                                                         </option>
                                                     ))}
                                                 </select>
+                                                {detalles?.[index]?.id_producto && (() => {
+                                                    const seleccionado = productos.find((p) => Number(p.id_producto) === Number(detalles[index].id_producto));
+                                                    return seleccionado ? (
+                                                        <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-600">
+                                                            <span>Stock disponible</span>
+                                                            <strong className="text-slate-800">{seleccionado.stock}</strong>
+                                                        </div>
+                                                    ) : null;
+                                                })()}
                                                 {errors.detalles?.[index]?.id_producto && (
                                                     <p className="text-red-500 text-xs">{errors.detalles[index].id_producto.message}</p>
                                                 )}
@@ -295,7 +304,8 @@ export default function PedidoForm({ productos = [], onClose, initialData, isEdi
                                                 </label>
                                                 <input
                                                     type="number"
-                                                    step="0.01"
+                                                    min="1"
+                                                    step="1"
                                                     {...register(`detalles.${index}.cantidad`)}
                                                     placeholder="0"
                                                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm"

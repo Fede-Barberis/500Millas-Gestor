@@ -66,7 +66,7 @@ export default function MateriaPrimaCard({ materiaPrima }) {
     const status = getStockStatus(stockActual, stockMinimo);
 
     return (
-        <div className={`relative bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl border-l-4 ${status.color.replace('bg-', 'border-')} shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden group`}>
+        <div className={`group relative overflow-hidden rounded-xl border-l-4 ${status.color.replace('bg-', 'border-')} bg-gradient-to-br from-indigo-50/80 via-white to-blue-50/70 shadow-sm ring-1 ring-slate-200/80 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg`}>
             
             <div className="p-4">
                 

@@ -19,8 +19,19 @@ import ReciboPago from "./reciboPago.js";
 import ReciboPagoVenta from "./reciboPagoVenta.js";
 import Remito from "./remito.js";
 import StockMovimiento from "./stockMovimiento.js";
+import ArticuloBase from "./articuloBase.js";
+import Presentacion from "./presentacion.js";
+import ProduccionOperacion from "./produccionOperacion.js";
+import ConversionStock from "./conversionStock.js";
 
 // Definir asociaciones entre modelos
+
+ArticuloBase.hasMany(Presentacion, { foreignKey: "id_articulo_base" });
+Presentacion.belongsTo(ArticuloBase, { foreignKey: "id_articulo_base" });
+ArticuloBase.hasMany(Producto, { foreignKey: "id_articulo_base" });
+Producto.belongsTo(ArticuloBase, { foreignKey: "id_articulo_base" });
+Presentacion.hasMany(Producto, { foreignKey: "id_presentacion" });
+Producto.belongsTo(Presentacion, { foreignKey: "id_presentacion" });
 
 // Producto -> Venta (Un producto puede tener muchas ventas)
 Producto.hasMany(VentaDetalle, { foreignKey: 'id_producto' });
@@ -94,6 +105,12 @@ Produccion.belongsTo(Receta, { foreignKey: "id_receta" });
 // Producción → Detalle de producción
 Produccion.hasMany(DetalleProduccion, { foreignKey: "id_produccion" });
 DetalleProduccion.belongsTo(Produccion, { foreignKey: "id_produccion" });
+Produccion.hasMany(ProduccionOperacion, { foreignKey: "id_produccion" });
+ProduccionOperacion.belongsTo(Produccion, { foreignKey: "id_produccion" });
+ProduccionOperacion.hasMany(StockMovimiento, { foreignKey: "id_operacion" });
+StockMovimiento.belongsTo(ProduccionOperacion, { foreignKey: "id_operacion" });
+ConversionStock.hasMany(StockMovimiento, { foreignKey: "id_conversion" });
+StockMovimiento.belongsTo(ConversionStock, { foreignKey: "id_conversion" });
 
 Producto.hasMany(DetalleProduccion, { foreignKey: "id_producto" });
 DetalleProduccion.belongsTo(Producto, { foreignKey: "id_producto" });
@@ -131,5 +148,9 @@ export {
     ReciboPago,
     ReciboPagoVenta,
     Remito,
-    StockMovimiento
+    StockMovimiento,
+    ArticuloBase,
+    Presentacion,
+    ProduccionOperacion,
+    ConversionStock
 };

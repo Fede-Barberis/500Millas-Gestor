@@ -18,6 +18,17 @@ export default async function actualizarStockMateriaPrima(
     if (!Number.isFinite(cantidadReal) || cantidadReal < 0) {
         throw new Error("Cantidad inválida para actualizar stock de materia prima");
     }
+    const nombreNormalizado = mp.nombre.toLowerCase();
+    const esHuevo = nombreNormalizado.includes("huevo");
+    if (esHuevo && !Number.isInteger(cantidadReal)) {
+        throw new Error("Los huevos deben descontarse en cantidades enteras");
+    }
+    const precision = esHuevo || mp.unidad_base !== "kg" ? 0 : nombreNormalizado.includes("dulce de leche") ? 4 : 6;
+    const factorPrecision = 10 ** precision;
+    const escala = Math.round(cantidadReal * factorPrecision);
+    if (Math.abs(cantidadReal - escala / factorPrecision) > 1e-9) {
+        throw new Error(`La cantidad de ${mp.nombre} supera la precisión permitida de ${precision} decimales para ${mp.unidad_base}`);
+    }
     if (!["add", "sub"].includes(operacion)) {
         throw new Error(`Operación inválida: ${operacion}`);
     }
@@ -45,7 +56,9 @@ export default async function actualizarStockMateriaPrima(
         origen_tipo: contexto.origenTipo || null,
         origen_id: contexto.origenId || null,
         usuario_id: contexto.usuarioId || null,
-        observacion: contexto.observacion || null
+        observacion: contexto.observacion || null,
+        id_operacion: contexto.idOperacion || null,
+        es_reversion: contexto.esReversion || false
     }, { transaction });
 
     return { stockAnterior, stockNuevo: nuevoStock };

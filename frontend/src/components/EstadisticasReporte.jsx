@@ -102,32 +102,26 @@ const EstadisticasReporte = ({ reportes }) => {
     ];
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-5">
         {/* Estadísticas principales */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {estadisticas.map((stat, index) => {
             const Icon = stat.icono;
             return (
                 <div 
                 key={index}
-                className={`bg-white rounded-xl shadow-md border-2 ${stat.borderColor} p-6 hover:shadow-lg transition-shadow`}
+                className={`group relative overflow-hidden rounded-2xl border ${stat.borderColor} bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg`}
                 >
-                <div className="flex items-start justify-between mb-4">
-                    <div className={`${stat.bgColor} p-3 rounded-lg`}>
-                    <Icon className={`w-6 h-6 ${stat.iconColor}`} />
+                <div className="absolute right-0 top-0 h-24 w-24 translate-x-8 -translate-y-8 rounded-full bg-slate-50 transition group-hover:scale-125" />
+                <div className="relative flex items-start justify-between">
+                    <div>
+                    <p className="mb-2 text-sm font-medium text-slate-500">{stat.titulo}</p>
+                    <p className="text-3xl font-bold tracking-tight text-slate-900">{stat.valor}</p>
+                    <p className="mt-2 text-xs font-medium text-slate-500">{stat.subtitulo}</p>
                     </div>
-                </div>
-                
-                <div>
-                    <p className="text-sm font-medium text-gray-600 mb-1">
-                    {stat.titulo}
-                    </p>
-                    <p className="text-3xl font-bold text-gray-900 mb-1">
-                    {stat.valor}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                    {stat.subtitulo}
-                    </p>
+                    <div className={`${stat.bgColor} rounded-xl p-3 ring-1 ring-black/5`}>
+                    <Icon className={`h-5 w-5 ${stat.iconColor}`} />
+                    </div>
                 </div>
                 </div>
             );
@@ -136,20 +130,20 @@ const EstadisticasReporte = ({ reportes }) => {
 
         {/* Ultimo periodo cerrado */}
         {ultimoReporte && (
-            <div className="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-xl shadow-md border-2 border-indigo-200 p-6">
-            <div className="flex items-center justify-between">
+            <div className="overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-blue-50 p-5 shadow-sm md:p-6">
+            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-center gap-4">
-                <div className="bg-white p-3 rounded-lg shadow-sm">
-                    <Calendar className="w-8 h-8 text-indigo-600" />
+                <div className="rounded-xl bg-white p-3 text-indigo-600 shadow-sm ring-1 ring-indigo-100">
+                    <Calendar className="h-6 w-6" />
                 </div>
                 <div>
-                    <p className="text-sm font-medium text-gray-600">
-                        Ultimo Periodo Cerrado
+                    <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                        Último período cerrado
                     </p>
-                    <p className="text-xl font-bold text-gray-900">
+                    <p className="text-xl font-bold text-slate-900">
                         {meses[Number(ultimoReporte.mes) - 1]} {ultimoReporte.año}
                     </p>
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="mt-1 text-xs text-slate-500">
                         Generado: {new Date(ultimoReporte.fecha_generacion).toLocaleDateString('es-ES', {
                             day: '2-digit',
                             month: '2-digit',
@@ -159,21 +153,19 @@ const EstadisticasReporte = ({ reportes }) => {
                 </div>
                 </div>
                 
-                <div className="text-right">
-                <div className="flex items-center gap-6">
-                    <div>
-                    <p className="text-sm text-gray-600">Tapas</p>
-                    <p className="text-2xl font-bold text-indigo-600">
+                <div className="grid grid-cols-2 gap-3 md:min-w-72">
+                    <div className="rounded-xl bg-white/80 px-4 py-3 ring-1 ring-indigo-100">
+                    <p className="text-xs font-medium text-slate-500">Tapas</p>
+                    <p className="mt-1 text-2xl font-bold text-indigo-700">
                         {ultimoReporte.total_tapas.toLocaleString()}
                     </p>
                     </div>
-                    <div>
-                    <p className="text-sm text-gray-600">Producciones</p>
-                    <p className="text-2xl font-bold text-indigo-600">
+                    <div className="rounded-xl bg-white/80 px-4 py-3 ring-1 ring-indigo-100">
+                    <p className="text-xs font-medium text-slate-500">Producciones</p>
+                    <p className="mt-1 text-2xl font-bold text-indigo-700">
                         {ultimoReporte.total_producciones}
                     </p>
                     </div>
-                </div>
                 </div>
             </div>
             </div>

@@ -1,7 +1,4 @@
 import { Edit2, Trash2, AlertCircle, Package, TrendingUp } from "lucide-react";
-import alfajorImg from "/assets/img/alfajor-1.webp";
-import bolsa1Img from "/assets/img/galleta1-2.webp";
-import bolsa2Img from "/assets/img/galleta2-2.webp";
 import sinImg from "/assets/img/default.webp";
 import ConfirmModal from "../components/ModalConfirmacion";
 import { useState } from "react";
@@ -23,23 +20,39 @@ export default function ProductoCard({ producto, onDelete, onEdit, movimientos }
             ? { label: "Bajo", color: "bg-amber-50 text-amber-700 ring-amber-200", bar: "from-amber-500 to-orange-500" }
             : { label: "Óptimo", color: "bg-emerald-50 text-emerald-700 ring-emerald-200", bar: "from-emerald-500 to-green-500" };
 
-    const imagenes = {
-        4: alfajorImg,
-        5: bolsa1Img,
-        6: bolsa2Img,
+    const imagenesPorPresentacion = {
+        ALF_PAQUETE_COMUN: "/assets/img/pa-1-BBn00qZt.webp",
+        ALF_CAJA_PREMIUM: "/assets/img/ca-1-CcZbLTVE.webp",
+        ALF_MEDIA_DOCENA: "/assets/img/alfajores.jpg",
+        ALF_INDIVIDUAL: "/assets/img/alfajor-1.webp",
+        GAL_COMUN_PAQUETE: "/assets/img/gc-1-IRd1IuRs.jpg",
+        GAL_SEMILLAS_PAQUETE: "/assets/img/gcs-1-Boappfqz.webp",
     };
-    const imagen = imagenes[producto.id_producto] || sinImg;
+    const imagen = producto.imagen || imagenesPorPresentacion[producto.Presentacion?.codigo] || sinImg;
+    const usaImagenPorDefecto = imagen === sinImg || imagen === "/assets/img/default.webp";
+    const encuadrePorPresentacion = {
+        ALF_PAQUETE_COMUN: "object-cover object-[50%_72%] scale-[1.35] group-hover:scale-[1.45]",
+        ALF_CAJA_PREMIUM: "object-cover object-[50%_82%] scale-[1.4] group-hover:scale-[1.5]",
+        ALF_MEDIA_DOCENA: "object-cover",
+        ALF_INDIVIDUAL: "object-contain scale-110 group-hover:scale-125",
+        GAL_COMUN_PAQUETE: "object-cover object-[50%_68%] scale-[1.3] group-hover:scale-[1.4]",
+        GAL_SEMILLAS_PAQUETE: "object-cover object-[50%_68%] scale-[1.3] group-hover:scale-[1.4]",
+    };
+    const encuadreImagen = usaImagenPorDefecto
+        ? "object-cover"
+        : (encuadrePorPresentacion[producto.Presentacion?.codigo] || "object-contain");
     const movimientosSemana = movimientos?.movimientosTotales ?? 0;
 
     return (
         <>
             <article className="group mx-auto flex h-full w-full max-w-[460px] flex-col rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg">
                 <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-                    <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-gradient-to-br from-slate-50 to-slate-100 p-2 sm:h-28 sm:w-28">
+                    <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:h-32 sm:w-32">
                         <img
                             src={imagen}
                             alt={producto.nombre}
-                            className={`h-full w-full ${imagen === sinImg ? "object-cover" : "object-contain"} transition-transform duration-300 group-hover:scale-105`}
+                            loading="lazy"
+                            className={`h-full w-full ${encuadreImagen} transition-transform duration-300`}
                         />
                         {stock <= 10 && (
                             <span className="absolute bottom-1.5 right-1.5 rounded-full bg-red-500 p-1 text-white shadow-sm" title={stock === 0 ? "Sin stock" : "Poco stock"}>

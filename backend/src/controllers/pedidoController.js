@@ -57,6 +57,8 @@ const pedidoController = {
                 precio_unitario: Number(p.precio_unitario)
             }));
 
+            if (productosNormalizados.some((item) => !Number.isInteger(item.cantidad) || item.cantidad <= 0)) throw new Error("Las cantidades del pedido deben ser unidades enteras mayores que cero.");
+
             // Validación final
             for (const item of productosNormalizados) {
                 const productoBD = await Producto.findByPk(item.id_producto, { transaction });
@@ -224,6 +226,7 @@ const pedidoController = {
                 cantidad: Number(d.cantidad),
                 precio_unitario: Number(d.precio_unitario)
             }));
+            if (detallesNorm.some((item) => !Number.isInteger(item.cantidad) || item.cantidad <= 0)) throw new Error("Las cantidades del pedido deben ser unidades enteras mayores que cero.");
 
             // Validar stock SOLO si pasa a entregado
             if (pasaAEntregado) {

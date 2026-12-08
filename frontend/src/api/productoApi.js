@@ -27,6 +27,15 @@ export const crearProducto = async (payload) => {
     }
 }; 
 
+export const convertirStock = async (payload) => {
+    try {
+        const res = await api.post("/producto/conversiones", payload);
+        return res.data;
+    } catch (error) {
+        return { ok: false, error: error.response?.data?.error || error.response?.data?.message || "No se pudo convertir el stock" };
+    }
+};
+
 export const eliminarProducto = async (id_producto) => {
     try {
         const res = await api.delete(`/producto/producto/${id_producto}`);

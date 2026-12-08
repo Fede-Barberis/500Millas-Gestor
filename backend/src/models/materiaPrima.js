@@ -23,20 +23,20 @@ const MateriaPrima = db.define('MateriaPrima', {
 
     // Cuánto stock real suma UNA unidad comprada
     factor_conversion: {
-        type: DataTypes.DECIMAL(10, 2),
+        type: DataTypes.DECIMAL(14, 6),
         allowNull: false,
         defaultValue: 1
     },
 
     // Stock SIEMPRE en unidad_base
     stock: {
-        type: DataTypes.DECIMAL(10, 2),
+        type: DataTypes.DECIMAL(14, 6),
         allowNull: false,
         defaultValue: 0
     },
 
     stock_minimo: {
-        type: DataTypes.DECIMAL(10, 2),
+        type: DataTypes.DECIMAL(14, 6),
         allowNull: false,
         defaultValue: 10
     }
