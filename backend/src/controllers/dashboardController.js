@@ -1,4 +1,4 @@
-import { Venta, VentaDetalle, CompraMP, Producto, MateriaPrima, Pedido, DetallePedido, ReciboPagoVenta } from "../models/index.js";
+import { Venta, VentaDetalle, CompraMP, Gasto, Producto, MateriaPrima, Pedido, DetallePedido, ReciboPagoVenta } from "../models/index.js";
 import { Sequelize, Op } from "sequelize";
 
 const interpretarPagado = (valor) => {
@@ -56,7 +56,8 @@ async function calcularTotalesPorMes(inicio, fin) {
             raw: true
         });
     
-        const totalGastos = parseFloat(gastos?.total || 0);
+        const gastosGenerales = await Gasto.sum("precio", { where: { fecha: { [Op.between]: [inicio, fin] } } });
+        const totalGastos = parseFloat(gastos?.total || 0) + Number(gastosGenerales || 0);
     
         const balance = ingresosVentas - totalGastos;
     
@@ -69,7 +70,7 @@ async function calcularTotalesPorMes(inicio, fin) {
 }
 
 async function calcularTotalesHistoricos() {
-    const [ingresos, gastos] = await Promise.all([
+    const [ingresos, gastos, gastosGenerales] = await Promise.all([
         VentaDetalle.findOne({
             attributes: [[Sequelize.literal("SUM(VentaDetalle.precio * VentaDetalle.cantidad)"), "total"]],
             include: [{ model: Venta, attributes: [], required: true, where: { isPagado: true } }],
@@ -79,11 +80,12 @@ async function calcularTotalesHistoricos() {
             attributes: [[Sequelize.fn("SUM", Sequelize.col("precio")), "total"]],
             where: { isPagado: true },
             raw: true
-        })
+        }),
+        Gasto.sum("precio")
     ]);
 
     const ingresosVentas = parseFloat(ingresos?.total || 0);
-    const totalGastos = parseFloat(gastos?.total || 0);
+    const totalGastos = parseFloat(gastos?.total || 0) + Number(gastosGenerales || 0);
     return { ingresosVentas, totalGastos, balance: ingresosVentas - totalGastos };
 }
 
@@ -253,7 +255,7 @@ const dashboardController = {
             
     
             // EGRESOS por mes (compras MP PAGADAS)
-            const egresosMP = await CompraMP.findAll({
+            const [egresosMP, egresosGenerales] = await Promise.all([CompraMP.findAll({
                 attributes: [
                     [Sequelize.fn('MONTH', Sequelize.col('fecha')), 'mes'],
                     [Sequelize.fn('YEAR', Sequelize.col('fecha')), 'anio'],
@@ -274,7 +276,16 @@ const dashboardController = {
                     [Sequelize.literal('mes'), 'ASC']
                 ],
                 raw: true
-            });
+            }), Gasto.findAll({
+                attributes: [
+                    [Sequelize.fn('MONTH', Sequelize.col('fecha')), 'mes'],
+                    [Sequelize.fn('YEAR', Sequelize.col('fecha')), 'anio'],
+                    [Sequelize.fn('SUM', Sequelize.col('precio')), 'total']
+                ],
+                where: { fecha: { [Op.between]: [`${year}-01-01`, `${year}-12-31`] } },
+                group: ['anio', 'mes'],
+                raw: true
+            })]);
             
     
             // Meses 1–12
@@ -283,11 +294,12 @@ const dashboardController = {
             const data = meses.map(mes => {
                 const ingreso = ingresosPorMes.find(i => i.mes == mes);
                 const egreso = egresosMP.find(e => e.mes == mes);
+                const egresoGeneral = egresosGenerales.find(e => e.mes == mes);
     
                 return {
                     mes,
                     ingresos: parseFloat(ingreso?.total || 0),
-                    egresos: parseFloat(egreso?.total || 0)
+                    egresos: parseFloat(egreso?.total || 0) + parseFloat(egresoGeneral?.total || 0)
                 };
             });
     
@@ -312,7 +324,7 @@ const dashboardController = {
 
     async getDataChartYears(req, res) {
         try {
-            const [ventas, compras] = await Promise.all([
+            const [ventas, compras, gastos] = await Promise.all([
                 Venta.findAll({
                     attributes: [[Sequelize.fn("YEAR", Sequelize.col("fecha")), "anio"]],
                     where: { fecha: { [Op.not]: null } },
@@ -324,11 +336,17 @@ const dashboardController = {
                     where: { fecha: { [Op.not]: null } },
                     group: [Sequelize.fn("YEAR", Sequelize.col("fecha"))],
                     raw: true
+                }),
+                Gasto.findAll({
+                    attributes: [[Sequelize.fn("YEAR", Sequelize.col("fecha")), "anio"]],
+                    where: { fecha: { [Op.not]: null } },
+                    group: [Sequelize.fn("YEAR", Sequelize.col("fecha"))],
+                    raw: true
                 })
             ]);
             const currentYear = new Date().getFullYear();
             const years = new Set([currentYear]);
-            [...ventas, ...compras].forEach(({ anio }) => {
+            [...ventas, ...compras, ...gastos].forEach(({ anio }) => {
                 const year = Number(anio);
                 if (Number.isInteger(year) && year >= 2000 && year <= currentYear) years.add(year);
             });

@@ -11,6 +11,7 @@ import ventaRoutes from './routes/ventaRoutes.js'
 import pedidoRoutes from './routes/pedidoRoutes.js'
 import reporteRoutes from './routes/reporteRoutes.js'
 import stockMovimientoRoutes from './routes/stockMovimientoRoutes.js'
+import gastosRoutes from './routes/gastosRoutes.js'
 import { authenticateToken } from "./middlewares/authMiddlewares.js";
 import { iniciarCierreMensualCron } from "./cron/cierreMensualCron.js";
 
@@ -35,6 +36,7 @@ app.use("/api/ventas", ventaRoutes);
 app.use("/api/pedidos", pedidoRoutes);
 app.use("/api/reportes", reporteRoutes);
 app.use("/api/movimientos-stock", stockMovimientoRoutes);
+app.use("/api/gastos", gastosRoutes);
 
 
 // Ruta de prueba protegida

@@ -5,6 +5,7 @@ import Producto from "./producto.js";
 import Venta from "./venta.js";
 import MateriaPrima from "./materiaPrima.js";
 import CompraMP from "./compraMP.js";
+import Gasto from "./gasto.js";
 import Pedido from "./pedido.js";
 import DetallePedido from "./detallePedido.js";
 import RecetaMateriaPrima from "./recetaMateriaPrima.js";
@@ -135,6 +136,7 @@ export {
     Venta,
     MateriaPrima,
     CompraMP,
+    Gasto,
     Pedido,
     DetallePedido,
     Receta,

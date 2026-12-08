@@ -13,6 +13,7 @@ import Ventas from "../pages/Ventas.jsx";
 import Pedidos from "../pages/Pedidos.jsx"
 import Reportes from "../pages/Reporte.jsx"
 import MovimientosStock from "../pages/MovimientosStock.jsx"
+import Gastos from "../pages/Gastos.jsx"
 
 export default function AppRouter() {
     return (
@@ -48,6 +49,7 @@ export default function AppRouter() {
                 <Route path="/productos" element={<Productos />} />
                 <Route path="/materiaPrima" element={<MateriaPrima />} />
                 <Route path="/ventas" element={<Ventas />} />
+                <Route path="/gastos" element={<Gastos />} />
                 <Route path="/pedidos" element={<Pedidos />} />
                 <Route path="/reportes" element={<Reportes />} />
                 <Route path="/movimientos-stock" element={<MovimientosStock />} />
