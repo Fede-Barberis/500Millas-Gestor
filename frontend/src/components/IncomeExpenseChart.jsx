@@ -1,16 +1,25 @@
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import useIsMobile from '../hooks/useIsMobile';
 
-export default function IncomeExpenseChart({ data }) {
+export default function IncomeExpenseChart({ data, year, years, onYearChange }) {
     const isMobile = useIsMobile();
-
-    const chartData = isMobile
-        ? data.slice(-3)   // mes actual
-        : data;   
+    const chartData = data;
     
     return (
         <div className="bg-white p-6 rounded-2xl shadow-xl">
-            <h2 className="text-lg sm:text-2xl font-heading font-semibold text-center text-gray-800 mb-4">Ingresos vs Egresos</h2>
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h2 className="text-lg sm:text-2xl font-heading font-semibold text-gray-800">Ingresos vs Egresos</h2>
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-600">
+                    Año
+                    <select
+                        value={year}
+                        onChange={(event) => onYearChange(Number(event.target.value))}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-800 shadow-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                    >
+                        {years.map((availableYear) => <option key={availableYear} value={availableYear}>{availableYear}</option>)}
+                    </select>
+                </label>
+            </div>
             <ResponsiveContainer width="100%" height={325}>
                 <AreaChart
                     data={chartData}
@@ -30,6 +39,7 @@ export default function IncomeExpenseChart({ data }) {
                     <XAxis 
                         dataKey="mes" 
                         stroke="#6b7280"
+                        interval={isMobile ? 2 : 0}
                         style={{ fontSize: '14px' }}
                     />
                     <YAxis 

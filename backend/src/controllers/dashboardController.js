@@ -68,6 +68,25 @@ async function calcularTotalesPorMes(inicio, fin) {
         }
 }
 
+async function calcularTotalesHistoricos() {
+    const [ingresos, gastos] = await Promise.all([
+        VentaDetalle.findOne({
+            attributes: [[Sequelize.literal("SUM(VentaDetalle.precio * VentaDetalle.cantidad)"), "total"]],
+            include: [{ model: Venta, attributes: [], required: true, where: { isPagado: true } }],
+            raw: true
+        }),
+        CompraMP.findOne({
+            attributes: [[Sequelize.fn("SUM", Sequelize.col("precio")), "total"]],
+            where: { isPagado: true },
+            raw: true
+        })
+    ]);
+
+    const ingresosVentas = parseFloat(ingresos?.total || 0);
+    const totalGastos = parseFloat(gastos?.total || 0);
+    return { ingresosVentas, totalGastos, balance: ingresosVentas - totalGastos };
+}
+
 
 const dashboardController = {
     async getCuentasPorCobrar(req, res) {
@@ -148,8 +167,11 @@ const dashboardController = {
                 0, 23, 59, 59, 999
             );
 
-            const actual = await calcularTotalesPorMes(inicioMesActual, finMesActual);
-            const anterior = await calcularTotalesPorMes(inicioMesAnterior, finMesAnterior);
+            const [actual, anterior, historico] = await Promise.all([
+                calcularTotalesPorMes(inicioMesActual, finMesActual),
+                calcularTotalesPorMes(inicioMesAnterior, finMesAnterior),
+                calcularTotalesHistoricos()
+            ]);
 
 
             // CRECIMIENTOS (%)
@@ -174,6 +196,7 @@ const dashboardController = {
                 total_ingresos: actual.ingresosVentas,
                 total_gastos: actual.totalGastos,
                 balance: actual.balance,
+                saldo_acumulado: historico.balance,
 
                 rentabilidad: rentabilidad.toFixed(1),
 
@@ -193,7 +216,11 @@ const dashboardController = {
 
     async getDataChart(req, res) {
         try {
-            const year = new Date().getFullYear();
+            const currentYear = new Date().getFullYear();
+            const year = Number(req.query.year || currentYear);
+            if (!Number.isInteger(year) || year < 2000 || year > currentYear) {
+                return res.status(400).json({ error: `El parámetro 'year' debe ser un año entre 2000 y ${currentYear}` });
+            }
 
             // INGRESOS por mes (ventas pagadas)
             const ingresosPorMes = await VentaDetalle.findAll({
@@ -280,6 +307,35 @@ const dashboardController = {
                 error: "Error al obtener estadísticas del gráfico",
                 message: error.message
             });
+        }
+    },
+
+    async getDataChartYears(req, res) {
+        try {
+            const [ventas, compras] = await Promise.all([
+                Venta.findAll({
+                    attributes: [[Sequelize.fn("YEAR", Sequelize.col("fecha")), "anio"]],
+                    where: { fecha: { [Op.not]: null } },
+                    group: [Sequelize.fn("YEAR", Sequelize.col("fecha"))],
+                    raw: true
+                }),
+                CompraMP.findAll({
+                    attributes: [[Sequelize.fn("YEAR", Sequelize.col("fecha")), "anio"]],
+                    where: { fecha: { [Op.not]: null } },
+                    group: [Sequelize.fn("YEAR", Sequelize.col("fecha"))],
+                    raw: true
+                })
+            ]);
+            const currentYear = new Date().getFullYear();
+            const years = new Set([currentYear]);
+            [...ventas, ...compras].forEach(({ anio }) => {
+                const year = Number(anio);
+                if (Number.isInteger(year) && year >= 2000 && year <= currentYear) years.add(year);
+            });
+            return res.json([...years].sort((a, b) => b - a));
+        } catch (error) {
+            console.error("Error al obtener años del gráfico:", error);
+            return res.status(500).json({ error: "No se pudieron obtener los años disponibles" });
         }
     },
 

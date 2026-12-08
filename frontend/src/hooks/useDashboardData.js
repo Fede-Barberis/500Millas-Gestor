@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
     getDataChart,
+    getChartYears,
     getPieChart,
     getStats,
     getCuentasPorCobrar,
@@ -17,6 +18,8 @@ export function useDashboardData() {
     });
 
     const [chart, setChart] = useState([]);
+    const [chartYear, setChartYear] = useState(new Date().getFullYear());
+    const [chartYears, setChartYears] = useState([new Date().getFullYear()]);
     const [pieChart, setPieChart] = useState([]);
 
     const [mes, setMes] = useState(new Date().getMonth() + 1);
@@ -53,14 +56,12 @@ export function useDashboardData() {
 
     const fetchSecondaryData = useCallback(async () => {
         try {
-        const [chartData, pieChartData, pedidosData, cuentasData] = await Promise.all([
-            getDataChart(),
+        const [pieChartData, pedidosData, cuentasData] = await Promise.all([
             getPieChart(mes, anio),
             getPedidos(),
             getCuentasPorCobrar()
         ]);
 
-        setChart(Array.isArray(chartData) ? chartData : []);
         setPieChart(Array.isArray(pieChartData) ? pieChartData : []);
         setPedidos(pedidosData || []);
         setCuentasPorCobrar(cuentasData || { deuda_total: 0, ventas_pendientes: 0, clientes_con_saldo: 0, deuda_mas_antigua: null, clientes: [] });
@@ -70,12 +71,26 @@ export function useDashboardData() {
         }
     }, [mes, anio]);
 
+    const fetchChartData = useCallback(async () => {
+        try {
+            const [chartData, yearsData] = await Promise.all([getDataChart(chartYear), getChartYears()]);
+            setChart(Array.isArray(chartData) ? chartData : []);
+            setChartYears(Array.isArray(yearsData) ? yearsData : [new Date().getFullYear()]);
+        } catch (err) {
+            console.error("Error al cargar ingresos y egresos", err);
+        }
+    }, [chartYear]);
+
     
     // Carga inicial
     useEffect(() => {
         fetchCoreData();
         fetchSecondaryData();
     }, [fetchCoreData, fetchSecondaryData]);
+
+    useEffect(() => {
+        fetchChartData();
+    }, [fetchChartData]);
 
 
     // Seleccionar pedido (con cache)
@@ -106,6 +121,9 @@ export function useDashboardData() {
         // Datos
         balance,
         chart,
+        chartYear,
+        chartYears,
+        setChartYear,
         pieChart,
 
         // Filtros de fecha
@@ -131,6 +149,7 @@ export function useDashboardData() {
         refetch: () => {
         fetchCoreData();
         fetchSecondaryData();
+        fetchChartData();
         }
     };
 }

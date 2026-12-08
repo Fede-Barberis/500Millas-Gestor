@@ -11,6 +11,9 @@ export default function Dashboard() {
     const {
         balance,
         chart,
+        chartYear,
+        chartYears,
+        setChartYear,
         pieChart,
         loading,
         error,
@@ -50,7 +53,7 @@ export default function Dashboard() {
 
                 {/* --- Gráficos --- */}
                 <section className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-6">
-                    <IncomeExpenseChart data={chart} />
+                    <IncomeExpenseChart data={chart} year={chartYear} years={chartYears} onYearChange={setChartYear} />
                     
                     <TopVentasChart
                         data={pieChart}

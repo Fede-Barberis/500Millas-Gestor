@@ -6,8 +6,13 @@ export const getStats = async () => {
 };
 
 
-export const getDataChart = async () => {
-    const res = await api.get("/dashboard/areaChart");
+export const getDataChart = async (year) => {
+    const res = await api.get(`/dashboard/areaChart?year=${year}`);
+    return res.data;
+};
+
+export const getChartYears = async () => {
+    const res = await api.get("/dashboard/areaChart/years");
     return res.data;
 };
 

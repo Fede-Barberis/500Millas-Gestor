@@ -83,6 +83,12 @@ export default function StatsCards({ balance }) {
                 {balance.crecimiento_balance >= 0 ? "+" : ""}
                 {balance.crecimiento_balance || 0}% vs mes anterior
             </span>
+            <div className="mt-3 border-t border-slate-100 pt-3">
+                <p className="text-xs font-medium text-slate-500">Saldo acumulado histórico</p>
+                <p className="mt-0.5 text-lg font-bold text-slate-800">
+                    ${(balance.saldo_acumulado || 0).toLocaleString("es-AR")}
+                </p>
+            </div>
         </div>
         </>
     );
