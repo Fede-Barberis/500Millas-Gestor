@@ -3,7 +3,15 @@ import { PieChart, Pie, Label, Cell, ResponsiveContainer, Legend, Tooltip } from
 import FiltroFecha from "./FiltroFecha";
 
 export default function TopVentasChart({ data, mes,anio, setMes, setAnio }) {
-    const COLORS = ['#10b981', '#3b82f6', '#f59e0b'];
+    const COLORS = ['#2563eb', '#f97316', '#7c3aed', '#dc2626', '#0891b2', '#db2777'];
+    const colorPorProducto = new Map(
+        [...data]
+            .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "es"))
+            .map((producto, index) => [
+                String(producto.name),
+                COLORS[index] || `hsl(${(217 + index * 137.508) % 360} 68% 46%)`
+            ])
+    );
     // Calcular total general para mostrar en el centro del gráfico
     const total = data.reduce((acc, curr) => acc + curr.value, 0);
     const [activeIndex, setActiveIndex] = useState(null);
@@ -39,10 +47,10 @@ export default function TopVentasChart({ data, mes,anio, setMes, setAnio }) {
                             onMouseLeave={onPieLeave}
                             labelLine={false}
                         >
-                            {chartData.map((_, i) => (
+                            {chartData.map((producto, i) => (
                             <Cell
-                                key={`cell-${i}`}
-                                fill={hasData ? COLORS[i % COLORS.length] : "#e5e7eb"}
+                                key={producto.name ?? `cell-${i}`}
+                                fill={hasData ? colorPorProducto.get(String(producto.name)) : "#e5e7eb"}
                                 fillOpacity={activeIndex === i ? 1 : 0.7}
                                 stroke={hasData && activeIndex === i ? "#374151" : "none"}
                                 strokeWidth={hasData && activeIndex === i ? 2 : 0}
