@@ -157,62 +157,60 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 
                 {/* Total Tapas General */}
-                <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl shadow-lg p-6 text-white">
+                <div className="rounded-xl border p-6 text-slate-800 shadow-sm transition-shadow hover:shadow-md" style={{ background: "linear-gradient(135deg, #eff6ff 0%, #ffffff 55%, #dbeafe 100%)", borderColor: "#bfdbfe" }}>
                     <div className="flex items-center justify-between mb-2">
-                        <Package className="w-8 h-8 opacity-80" />
+                        <Package className="w-8 h-8 text-blue-600" />
                     </div>
                     <div className="text-3xl font-bold mb-1">
                         {stats.totalTapas.toLocaleString()}
                     </div>
-                    <div className="text-blue-100 text-sm">Total Tapas Producidas</div>
-                    <div className="text-xs text-blue-200 mt-2">
+                    <div className="text-slate-600 text-sm">Total Tapas Producidas</div>
+                    <div className="text-xs text-slate-500 mt-2">
                         {stats.totalProducciones} producciones totales
                     </div>
                 </div>
 
                 {/* Tapas del Mes */}
-                <div className="bg-gradient-to-br from-green-600 to-green-700 rounded-xl shadow-lg p-6 text-white">
+                <div className="rounded-xl border p-6 text-slate-800 shadow-sm transition-shadow hover:shadow-md" style={{ background: "linear-gradient(135deg, #ecfdf5 0%, #ffffff 55%, #d1fae5 100%)", borderColor: "#a7f3d0" }}>
                     <div className="flex items-center justify-between mb-2">
-                        <Calendar className="w-8 h-8 opacity-80" />
+                        <Calendar className="w-8 h-8 text-emerald-600" />
                     </div>
                     <div className="text-3xl font-bold mb-1">
                         {stats.tapasMes.toLocaleString()}
                     </div>
-                    <div className="text-green-100 text-sm">Tapas en {getNombreMes()}</div>
-                    <div className="text-xs text-green-200 mt-2">
+                    <div className="text-slate-600 text-sm">Tapas en {getNombreMes()}</div>
+                    <div className="text-xs text-slate-500 mt-2">
                         {stats.cantidadProduccionesMes} producciones este mes
                     </div>
                 </div>
 
                 {/* Promedio Diario */}
-                <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl shadow-lg p-6 text-white">
+                <div className="rounded-xl border p-6 text-slate-800 shadow-sm transition-shadow hover:shadow-md" style={{ background: "linear-gradient(135deg, #f5f3ff 0%, #ffffff 55%, #ede9fe 100%)", borderColor: "#ddd6fe" }}>
                     <div className="flex items-center justify-between mb-2">
-                        <Activity className="w-8 h-8 opacity-80" />
+                        <Activity className="w-8 h-8 text-violet-600" />
                     </div>
                     <div className="text-3xl font-bold mb-1">
                         {stats.promedioDiario}
                     </div>
-                    <div className="text-purple-100 text-sm">Promedio Diario</div>
-                    <div className="text-xs text-purple-200 mt-2">
+                    <div className="text-slate-600 text-sm">Promedio Diario</div>
+                    <div className="text-xs text-slate-500 mt-2">
                         Tapas por día en {getNombreMes()}
                     </div>
                 </div>
 
                 {/* Comparación vs Mes Anterior */}
-                <div className={`bg-gradient-to-br rounded-xl shadow-lg p-6 text-white ${
-                    stats.diferenciaVsMesAnterior >= 0 
-                        ? 'from-emerald-600 to-emerald-700' 
-                        : 'from-orange-600 to-orange-700'
-                }`}>
+                <div className="rounded-xl border p-6 text-slate-800 shadow-sm transition-shadow hover:shadow-md" style={stats.diferenciaVsMesAnterior >= 0
+                    ? { background: "linear-gradient(135deg, #ecfdf5 0%, #ffffff 55%, #d1fae5 100%)", borderColor: "#a7f3d0" }
+                    : { background: "linear-gradient(135deg, #fff7ed 0%, #ffffff 55%, #ffedd5 100%)", borderColor: "#fed7aa" }}>
                     <div className="flex items-center justify-between mb-2">
-                        <TrendingUp className="w-8 h-8 opacity-80" />
+                        <TrendingUp className={`w-8 h-8 ${stats.diferenciaVsMesAnterior >= 0 ? "text-emerald-600" : "text-orange-600"}`} />
                     </div>
                     <div className="text-3xl font-bold mb-1">
                         {stats.diferenciaVsMesAnterior >= 0 ? '+' : ''}
                         {stats.porcentajeCambio}%
                     </div>
-                    <div className="text-sm opacity-90">vs Mes Anterior</div>
-                    <div className="text-xs opacity-75 mt-2">
+                    <div className="text-sm text-slate-600">vs Mes Anterior</div>
+                    <div className="text-xs text-slate-500 mt-2">
                         {stats.diferenciaVsMesAnterior >= 0 ? '+' : ''}
                         {stats.diferenciaVsMesAnterior.toLocaleString()} tapas
                     </div>
