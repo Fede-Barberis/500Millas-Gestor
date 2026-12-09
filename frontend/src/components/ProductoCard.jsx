@@ -62,7 +62,7 @@ export default function ProductoCard({ producto, onDelete, onEdit }) {
                         />
                     </div>
 
-                    <div className="min-w-0 flex-1 rounded-2xl bg-gradient-to-br from-slate-50 to-blue-50/70 p-3.5 sm:p-4">
+                    <div className="min-w-0 flex-1 rounded-2xl bg-gradient-to-br from-slate-50/60 to-blue-100/80 p-3.5 sm:p-4">
                         <div className="mb-2 flex items-start justify-between gap-2">
                             <div className="min-w-0">
                                 <h3 className="line-clamp-2 text-base font-bold leading-tight text-slate-800 sm:text-lg">{producto.nombre}</h3>
@@ -91,7 +91,7 @@ export default function ProductoCard({ producto, onDelete, onEdit }) {
                     </div>
                 </div>
 
-                <div className="mt-auto flex gap-2 border-t border-slate-100 pt-4">
+                <div className="mt-auto flex gap-2 pt-6">
                     <button
                         type="button"
                         onClick={() => onEdit(producto)}
