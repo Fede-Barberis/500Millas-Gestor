@@ -1,9 +1,8 @@
 import { useState, useEffect } from "react";
-import { getProductos, crearProducto, editarProducto, eliminarProducto, obtenerMovimientosProducto } from "../api/productoApi" 
+import { getProductos, crearProducto, editarProducto, eliminarProducto } from "../api/productoApi" 
 
 export function useProductoData() {
     const [productos, setProductos] = useState([])
-    const [movimientos, setMovimientos] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
 
@@ -11,18 +10,7 @@ export function useProductoData() {
         try {
             setLoading(true)
             const productosData = await getProductos()
-
-            // Obtener movimientos para cada producto
-            const movimientosData = {}
-            await Promise.all(
-                productosData.map(async (p) => {
-                    const mov = await obtenerMovimientosProducto(p.id_producto)
-                    movimientosData[p.id_producto] = mov
-                })
-            ) 
-
             setProductos(productosData)
-            setMovimientos(movimientosData)
         } catch (error) {
             setError("Error al cargar los productos")
         } finally {
@@ -84,7 +72,6 @@ export function useProductoData() {
         agregarProducto, 
         modificarProducto, 
         deleteProducto,
-        movimientos,
         reload: fetchData 
     };
 

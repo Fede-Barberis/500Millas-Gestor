@@ -7,7 +7,7 @@ import { Loading, ErrorMessage } from "../components/Loading.jsx";
 import ConvertirStockModal from "../components/ConvertirStockModal.jsx";
 
 export default function Productos() {
-    const { productos, loading, error, deleteProducto, modificarProducto, movimientos, reload } = useProductoData();
+    const { productos, loading, error, deleteProducto, modificarProducto, reload } = useProductoData();
     const [modalOpen, setModalOpen] = useState(false);
     const [productoAEditar, setProductoAEditar] = useState(null);
     const [conversionOpen, setConversionOpen] = useState(false);
@@ -63,7 +63,6 @@ export default function Productos() {
                         producto={producto}
                         onEdit={abrirModalEditar}
                         onDelete={deleteProducto}
-                        movimientos={movimientos[producto.id_producto]}
                     />
                 ))}
             </div>
