@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Package, TrendingUp, Calendar, Activity } from 'lucide-react';
 import calcularTapasProduccion from '../utils/calcularTapasProduccion';
+import { obtenerColorProducto } from '../utils/coloresProductos';
 
 export default function EstadisticasProduccion({ producciones, productos = [] }) {
     
@@ -102,7 +103,7 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
             .map(([id, data]) => ({ id: Number(id), nombre: data.nombre, data }));
         const productosOrdenados = [...productosConocidos, ...productosHistoricos]
             .sort((a, b) => (prioridadPresentacion[a.codigo] || 99) - (prioridadPresentacion[b.codigo] || 99) || a.id - b.id)
-            .map(({ id, nombre, data }) => [id, nombre, { ...data, tapasMes: porProductoMes[id]?.tapas || 0 }]);
+            .map(({ id, nombre, codigo, data }) => [id, nombre, { ...data, codigoPresentacion: codigo, tapasMes: porProductoMes[id]?.tapas || 0 }]);
 
         // 4. COMPARACIÓN CON MES ANTERIOR
         const mesAnterior = mesActual === 0 ? 11 : mesActual - 1;
@@ -230,49 +231,45 @@ export default function EstadisticasProduccion({ producciones, productos = [] })
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                         {stats.productosOrdenados.map(([idProducto, producto, data], idx) => {
-                            const colores = [
-                                'from-indigo-500 to-indigo-600',
-                                'from-violet-500 to-violet-600',
-                                'from-fuchsia-500 to-fuchsia-600',
-                                'from-sky-500 to-sky-600',
-                                'from-teal-500 to-teal-600',
-                                'from-rose-500 to-rose-600'
-                            ];
-
+                            const colorProducto = obtenerColorProducto({ codigoPresentacion: data.codigoPresentacion, nombre: producto });
                             return (
                                 <div 
                                     key={idProducto}
-                                    className={`bg-gradient-to-br ${colores[idx % colores.length]} rounded-xl p-4 text-white shadow-md`}
+                                    className="rounded-xl border p-4 text-slate-800 shadow-sm transition-shadow hover:shadow-md"
+                                    style={{
+                                        background: `linear-gradient(135deg, color-mix(in srgb, ${colorProducto} 8%, white) 0%, #ffffff 52%, color-mix(in srgb, ${colorProducto} 12%, white) 100%)`,
+                                        borderColor: `color-mix(in srgb, ${colorProducto} 24%, white)`
+                                    }}
                                 >
                                     <div className="flex min-h-[78px] items-center justify-between gap-3">
                                         <div className="shrink-0">
-                                            <div className="mb-0.5 text-[11px] font-medium uppercase tracking-wide opacity-75">Total general</div>
-                                            <div className="text-3xl font-bold leading-none">{data.tapas.toLocaleString()}</div>
-                                            <div className="mt-1 text-[11px] opacity-75">tapas producidas</div>
+                                            <div className="mb-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-500">Total general</div>
+                                            <div className="text-3xl font-bold leading-none text-slate-900">{data.tapas.toLocaleString()}</div>
+                                            <div className="mt-1 text-[11px] text-slate-500">tapas producidas</div>
                                         </div>
                                         <div className="min-w-0 flex-1 text-right">
                                             <div className="mb-1 flex items-center justify-end gap-2">
-                                                <Package className="h-4 w-4 shrink-0 opacity-80" />
-                                                <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold">#{idx + 1}</span>
+                                                <Package className="h-4 w-4 shrink-0" style={{ color: colorProducto }} />
+                                                <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: colorProducto, backgroundColor: `color-mix(in srgb, ${colorProducto} 10%, white)` }}>#{idx + 1}</span>
                                             </div>
-                                            <div className="ml-auto line-clamp-2 max-w-[220px] text-base font-semibold leading-tight" title={producto}>{producto}</div>
+                                            <div className="ml-auto line-clamp-2 max-w-[220px] text-base font-semibold leading-tight text-slate-800" title={producto}>{producto}</div>
                                         </div>
                                     </div>
 
-                                    <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-white/15 px-3 py-2 text-xs">
+                                    <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-white/80 bg-white/75 px-3 py-2 text-xs shadow-sm">
                                         <div className="min-w-0">
-                                            <div className="opacity-80">{getNombreMes()}</div>
-                                            <div className="font-bold">{data.tapasMes.toLocaleString()} <span className="font-normal opacity-80">tapas</span></div>
+                                            <div className="text-slate-500">{getNombreMes()}</div>
+                                            <div className="font-bold text-slate-800">{data.tapasMes.toLocaleString()} <span className="font-normal text-slate-500">tapas</span></div>
                                         </div>
-                                        <div className="h-8 w-px bg-white/25" />
+                                        <div className="h-8 w-px bg-slate-200" />
                                         <div className="text-center">
-                                            <div className="opacity-80">Cantidad</div>
-                                            <div className="font-bold">{data.cantidad.toFixed(0)}</div>
+                                            <div className="text-slate-500">Cantidad</div>
+                                            <div className="font-bold text-slate-800">{data.cantidad.toFixed(0)}</div>
                                         </div>
-                                        <div className="h-8 w-px bg-white/25" />
+                                        <div className="h-8 w-px bg-slate-200" />
                                         <div className="text-right">
-                                            <div className="opacity-80">Producciones</div>
-                                            <div className="font-bold">{data.producciones}</div>
+                                            <div className="text-slate-500">Producciones</div>
+                                            <div className="font-bold text-slate-800">{data.producciones}</div>
                                         </div>
                                     </div>
                                 </div>

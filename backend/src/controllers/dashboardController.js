@@ -1,4 +1,4 @@
-import { Venta, VentaDetalle, CompraMP, Gasto, Producto, MateriaPrima, Pedido, DetallePedido, ReciboPagoVenta } from "../models/index.js";
+import { Venta, VentaDetalle, CompraMP, Gasto, Producto, Presentacion, MateriaPrima, Pedido, DetallePedido, ReciboPagoVenta } from "../models/index.js";
 import { Sequelize, Op } from "sequelize";
 
 const interpretarPagado = (valor) => {
@@ -382,6 +382,7 @@ const dashboardController = {
 
             const ventasPorProducto = await VentaDetalle.findAll({ 
                 attributes: [
+                    [Sequelize.col('Producto.id_producto'), 'id_producto'],
                     [Sequelize.col('Producto.nombre'), 'name'], // Obtener el nombre del producto directamente
                     [Sequelize.literal('SUM(VentaDetalle.cantidad)'), 'value']
                 ],
@@ -404,13 +405,21 @@ const dashboardController = {
                         required: true,
                     }
                 ],
-                group: ['Producto.nombre'],
+                group: ['Producto.id_producto', 'Producto.nombre'],
                 order: [[Sequelize.literal('value'), 'DESC']],
                 raw: true
             });
 
-            // El mapeo final se simplifica ya que los nombres de las columnas son `name` y `value`
+            const idsProductos = [...new Set(ventasPorProducto.map((venta) => Number(venta.id_producto)))];
+            const productos = idsProductos.length ? await Producto.findAll({
+                where: { id_producto: { [Op.in]: idsProductos } },
+                attributes: ["id_producto"],
+                include: [{ model: Presentacion, attributes: ["codigo"] }]
+            }) : [];
+            const codigoPorProducto = new Map(productos.map((producto) => [Number(producto.id_producto), producto.Presentacion?.codigo || null]));
+
             const data = ventasPorProducto.map(v => ({
+                codigo_presentacion: codigoPorProducto.get(Number(v.id_producto)) || null,
                 name: v.name || 'Desconocido',
                 value: parseFloat(v.value)
             }));
