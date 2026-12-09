@@ -150,7 +150,7 @@ export default function MateriaPrimaTable({ materiaPrimas, comprasMp, eliminarMa
         columnHelper.accessor("precio", {
             header: "Precio",
             cell: info => (
-                <span className="font-mono text-sm bg-yellow-100 px-2 py-1 rounded">
+                <span className="font-medium text-sm bg-yellow-100 px-2 py-1 rounded">
                     ${Number(info.getValue()).toFixed(0)}
                 </span>
             )
@@ -158,7 +158,7 @@ export default function MateriaPrimaTable({ materiaPrimas, comprasMp, eliminarMa
         columnHelper.accessor("total", {
             header: "total",
             cell: info => (
-                <span className="font-mono text-sm bg-orange-100 px-2 py-1 rounded">
+                <span className="font-semibold text-sm bg-orange-100 px-2 py-1 rounded">
                     ${Number(info.getValue()).toFixed(0)}
                 </span>
             )
