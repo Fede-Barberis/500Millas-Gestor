@@ -21,6 +21,11 @@ function qty(value) {
     });
 }
 
+function textoTabla(value, limite = 56) {
+    const texto = String(value || "");
+    return texto.length > limite ? `${texto.slice(0, limite - 3)}...` : texto;
+}
+
 function nombrePdf(value = "") {
     return String(value)
         .replace(/\bgalletitas\b/gi, (word) => word[0] === word[0].toUpperCase() ? "Galletas" : "galletas")
@@ -108,8 +113,11 @@ function generarPdfReporte({
     anio,
     resumenPorProducto,
     totalIngresos,
+    totalComprasInsumos = 0,
+    totalGastosGenerales = 0,
     totalEgresosInsumos,
     diferenciaMes,
+    desgloseEgresos = [],
     resumenMensualAcumulado = []
 }) {
     return new Promise((resolve, reject) => {
@@ -156,30 +164,62 @@ function generarPdfReporte({
             }, idx % 2 === 0);
         });
 
-        y = ensureSpace(doc, y, 91);
+        y = ensureSpace(doc, y, 112);
         y += 10;
         const summaryW = doc.page.width - 80;
-        doc.roundedRect(40, y, summaryW, 66, 8).fill("#EFF6FF");
-        doc.roundedRect(40, y, summaryW, 66, 8).lineWidth(0.7).stroke("#BFDBFE");
-        const summaryGap = 12;
-        const summaryColW = (summaryW - 32 - summaryGap * 2) / 3;
+        doc.roundedRect(40, y, summaryW, 62, 8).fill("#EFF6FF");
+        doc.roundedRect(40, y, summaryW, 62, 8).lineWidth(0.7).stroke("#BFDBFE");
+        const summaryGap = 6;
+        const summaryColW = (summaryW - 24 - summaryGap * 4) / 5;
         const summaryItems = [
-            ["Ingresos", `$${money(totalIngresos)}`],
-            ["Gastos de insumos", `$${money(totalEgresosInsumos)}`],
-            ["Diferencia", `$${money(diferenciaMes)}`]
+            ["Ingresos ventas", `$${money(totalIngresos)}`],
+            ["Compras MP", `$${money(totalComprasInsumos)}`],
+            ["Gastos generales", `$${money(totalGastosGenerales)}`],
+            ["Egresos totales", `$${money(totalEgresosInsumos)}`],
+            ["Resultado parcial", `$${money(diferenciaMes)}`]
         ];
         summaryItems.forEach(([label, value], index) => {
             const sx = 52 + index * (summaryColW + summaryGap);
-            doc.fillColor("#64748B").font("Helvetica-Bold").fontSize(7)
-                .text(label.toUpperCase(), sx, y + 14, { width: summaryColW });
-            doc.fillColor(index === 2 ? "#047857" : "#1E3A8A")
-                .font("Helvetica-Bold").fontSize(10)
-                .text(value, sx, y + 32, { width: summaryColW });
+            doc.fillColor("#64748B").font("Helvetica-Bold").fontSize(6.5)
+                .text(label.toUpperCase(), sx, y + 12, { width: summaryColW, height: 17 });
+            doc.fillColor(index === 4 ? "#047857" : "#1E3A8A")
+                .font("Helvetica-Bold").fontSize(8)
+                .text(value, sx, y + 37, { width: summaryColW, lineBreak: false, ellipsis: true });
         });
-        y += 80;
+        y += 68;
+        doc.fillColor("#64748B").font("Helvetica").fontSize(7)
+            .text("Resultado parcial = ingresos registrados por ventas menos egresos registrados; no equivale a ganancia neta ni a cobros recibidos.", 42, y, {
+                width: summaryW,
+                align: "left"
+            });
+        y += 18;
+
+        y = ensureSpace(doc, y, 75);
+        y = drawSectionTitle(doc, "02  Egresos por concepto", y);
+        const colsEgresos = [
+            { key: "tipo", label: "Tipo", width: 145, align: "left" },
+            { key: "concepto", label: "Concepto", width: 245, align: "left" },
+            { key: "total", label: "Importe ($)", width: 95, align: "right" }
+        ];
+        y = drawTableHeader(doc, y, colsEgresos, "#475569");
+        const filasEgresos = desgloseEgresos.length
+            ? desgloseEgresos.map((item) => ({
+                ...item,
+                tipo: textoTabla(item.tipo, 30),
+                concepto: textoTabla(item.concepto),
+                total: money(item.total)
+            }))
+            : [{ tipo: "Sin movimientos", concepto: "No se registraron egresos en el período", total: money(0) }];
+        filasEgresos.forEach((item, idx) => {
+            const yAntes = y;
+            y = ensureSpace(doc, y, 25);
+            if (y !== yAntes) y = drawTableHeader(doc, y, colsEgresos, "#475569");
+            y = drawTableRow(doc, y, colsEgresos, item, idx % 2 === 0);
+        });
+        y += 10;
 
         y = ensureSpace(doc, y, 180);
-        y = drawSectionTitle(doc, "02  Acumulado mensual por artículo", y);
+        y = drawSectionTitle(doc, "03  Acumulado mensual por artículo", y);
         doc.fillColor("#64748B").font("Helvetica").fontSize(7)
             .text("Alfajores: 3 tapas por unidad base  ·  Galletas: 48 por paquete", 40, y - 3, { align: "right", width: summaryW });
 

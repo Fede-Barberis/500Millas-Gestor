@@ -11,6 +11,8 @@ import {
     Pedido,
     VentaDetalle,
     CompraMP,
+    Gasto,
+    MateriaPrima,
     Presentacion,
     ArticuloBase
 } from "../models/index.js";
@@ -211,12 +213,47 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
     });
 
     const totalIngresos = resumenPorProducto.reduce((sum, item) => sum + item.ingresos, 0);
-    const totalEgresosInsumos = Number(
-        (await CompraMP.sum("precio", {
+    const [comprasMes, gastosMes] = await Promise.all([
+        CompraMP.findAll({
+            attributes: ["id_materiaPrima", "precio"],
+            include: [{ model: MateriaPrima, attributes: ["nombre"] }],
             where: { fecha: { [Op.between]: [fechaInicio, fechaFin] } },
             transaction
-        })) || 0
-    );
+        }),
+        Gasto.findAll({
+            attributes: ["concepto", "precio"],
+            where: { fecha: { [Op.between]: [fechaInicio, fechaFin] } },
+            transaction
+        })
+    ]);
+
+    // Sumar importes en centavos evita errores de precisión al agrupar decimales en JS.
+    const egresosAgrupados = new Map();
+    const registrarEgreso = (tipo, concepto, precio) => {
+        const key = `${tipo}:${concepto}`;
+        const actual = egresosAgrupados.get(key) ?? { tipo, concepto, centavos: 0 };
+        actual.centavos += Math.round(Number(precio || 0) * 100);
+        egresosAgrupados.set(key, actual);
+    };
+
+    comprasMes.forEach((compra) => {
+        registrarEgreso("Compra de materia prima", compra.MateriaPrima?.nombre || "Materia prima", compra.precio);
+    });
+    gastosMes.forEach((gasto) => {
+        registrarEgreso("Gasto general", gasto.concepto, gasto.precio);
+    });
+
+    const desgloseEgresos = Array.from(egresosAgrupados.values())
+        .map(({ centavos, ...item }) => ({ ...item, total: centavos / 100 }))
+        .sort((a, b) => b.total - a.total || a.concepto.localeCompare(b.concepto));
+    const totalComprasInsumos = comprasMes.reduce(
+        (sum, compra) => sum + Math.round(Number(compra.precio || 0) * 100), 0
+    ) / 100;
+    const totalGastosGenerales = gastosMes.reduce(
+        (sum, gasto) => sum + Math.round(Number(gasto.precio || 0) * 100), 0
+    ) / 100;
+    // El egreso mensual agrupa tanto compras de materias primas como gastos generales.
+    const totalEgresosInsumos = Number(totalComprasInsumos || 0) + Number(totalGastosGenerales || 0);
     const diferenciaMes = totalIngresos - totalEgresosInsumos;
 
     const presentacionesAlfajores = Array.from(porPresentacion.values())
@@ -247,7 +284,10 @@ async function obtenerMetricasMes(mes, anio, transaction, strictProduccion = fal
         totalPedidos,
         resumenPorProducto,
         totalIngresos,
+        totalComprasInsumos,
+        totalGastosGenerales,
         totalEgresosInsumos,
+        desgloseEgresos,
         diferenciaMes,
         docenasAlfajoresMes,
         docenasGalletasConSemillaMes,
@@ -305,7 +345,10 @@ export async function regenerarPdfReporteMensual(mes, anio) {
             anio,
             resumenPorProducto: metricasMesActual.resumenPorProducto,
             totalIngresos: metricasMesActual.totalIngresos,
+            totalComprasInsumos: metricasMesActual.totalComprasInsumos,
+            totalGastosGenerales: metricasMesActual.totalGastosGenerales,
             totalEgresosInsumos: metricasMesActual.totalEgresosInsumos,
+            desgloseEgresos: metricasMesActual.desgloseEgresos,
             diferenciaMes: metricasMesActual.diferenciaMes,
             resumenMensualAcumulado
         });
@@ -346,7 +389,10 @@ export async function cerrarMesProduccion(mes, anio, permitirMesesPasados = fals
             anio,
             resumenPorProducto: metricasMesActual.resumenPorProducto,
             totalIngresos: metricasMesActual.totalIngresos,
+            totalComprasInsumos: metricasMesActual.totalComprasInsumos,
+            totalGastosGenerales: metricasMesActual.totalGastosGenerales,
             totalEgresosInsumos: metricasMesActual.totalEgresosInsumos,
+            desgloseEgresos: metricasMesActual.desgloseEgresos,
             diferenciaMes: metricasMesActual.diferenciaMes,
             resumenMensualAcumulado
         });
@@ -371,6 +417,8 @@ export async function cerrarMesProduccion(mes, anio, permitirMesesPasados = fals
                 totalVentas: metricasMesActual.totalVentas,
                 totalPedidos: metricasMesActual.totalPedidos,
                 totalIngresos: metricasMesActual.totalIngresos,
+                totalComprasInsumos: metricasMesActual.totalComprasInsumos,
+                totalGastosGenerales: metricasMesActual.totalGastosGenerales,
                 totalEgresosInsumos: metricasMesActual.totalEgresosInsumos,
                 diferenciaMes: metricasMesActual.diferenciaMes,
                 archivoPdf

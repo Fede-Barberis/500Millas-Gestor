@@ -28,6 +28,26 @@ const stockMovimientoController = {
 
             const resultado = await StockMovimiento.findAndCountAll({
                 where,
+                // El historial solo necesita estos campos base. Limitar la selección
+                // mantiene la consulta compatible con bases que todavía no tienen
+                // columnas opcionales agregadas para operaciones y conversiones.
+                attributes: [
+                    "id_movimiento",
+                    "id_producto",
+                    "id_materiaPrima",
+                    "articulo_nombre",
+                    "clase_articulo",
+                    "tipo",
+                    "cantidad",
+                    "stock_anterior",
+                    "stock_nuevo",
+                    "unidad",
+                    "origen_tipo",
+                    "origen_id",
+                    "usuario_id",
+                    "observacion",
+                    "fecha"
+                ],
                 include: [
                     { model: Producto, as: "Producto", attributes: ["id_producto", "nombre"], required: false },
                     { model: MateriaPrima, as: "MateriaPrima", attributes: ["id_materiaPrima", "nombre"], required: false },
