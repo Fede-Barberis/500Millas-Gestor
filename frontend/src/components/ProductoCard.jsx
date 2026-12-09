@@ -50,7 +50,7 @@ export default function ProductoCard({ producto, onDelete, onEdit }) {
         <>
             <article className="group mx-auto flex h-full w-full max-w-[460px] flex-col rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg">
                 <div className="flex min-w-0 items-center gap-4">
-                    <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 sm:h-28 sm:w-28">
+                    <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 sm:h-36 sm:w-36">
                         <img
                             src={imagenVisible}
                             alt={producto.nombre}
@@ -78,7 +78,7 @@ export default function ProductoCard({ producto, onDelete, onEdit }) {
                             <div>
                                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Stock disponible</p>
                                 <div className="mt-1 flex items-baseline gap-1.5">
-                                    <span className="text-3xl font-bold leading-none tracking-tight text-slate-900">{Math.round(stock)}</span>
+                                    <span className="text-4xl font-extrabold leading-none tracking-tight text-slate-900 sm:text-5xl">{Math.round(stock)}</span>
                                     <span className="text-xs font-medium text-slate-500">unidades</span>
                                 </div>
                             </div>
@@ -88,11 +88,6 @@ export default function ProductoCard({ producto, onDelete, onEdit }) {
                                 </span>
                             )}
                         </div>
-                        {producto.Presentacion?.nombre && (
-                            <span className="mt-3 inline-flex max-w-full truncate rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-blue-700 ring-1 ring-blue-100">
-                                {producto.Presentacion.nombre}
-                            </span>
-                        )}
                     </div>
                 </div>
 
