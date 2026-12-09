@@ -54,22 +54,29 @@ export function useDashboardData() {
         }
     }, []);
 
+    const fetchPieChartData = useCallback(async () => {
+        try {
+            const pieChartData = await getPieChart(mes, anio);
+            setPieChart(Array.isArray(pieChartData) ? pieChartData : []);
+        } catch (err) {
+            console.error("Error al cargar productos vendidos", err);
+        }
+    }, [mes, anio]);
+
     const fetchSecondaryData = useCallback(async () => {
         try {
-        const [pieChartData, pedidosData, cuentasData] = await Promise.all([
-            getPieChart(mes, anio),
+        const [pedidosData, cuentasData] = await Promise.all([
             getPedidos(),
             getCuentasPorCobrar()
         ]);
 
-        setPieChart(Array.isArray(pieChartData) ? pieChartData : []);
         setPedidos(pedidosData || []);
         setCuentasPorCobrar(cuentasData || { deuda_total: 0, ventas_pendientes: 0, clientes_con_saldo: 0, deuda_mas_antigua: null, clientes: [] });
 
         } catch (err) {
         console.error("Error al cargar datos secundarios", err);
         }
-    }, [mes, anio]);
+    }, []);
 
     const fetchChartData = useCallback(async () => {
         try {
@@ -82,11 +89,17 @@ export function useDashboardData() {
     }, [chartYear]);
 
     
-    // Carga inicial
     useEffect(() => {
         fetchCoreData();
+    }, [fetchCoreData]);
+
+    useEffect(() => {
         fetchSecondaryData();
-    }, [fetchCoreData, fetchSecondaryData]);
+    }, [fetchSecondaryData]);
+
+    useEffect(() => {
+        fetchPieChartData();
+    }, [fetchPieChartData]);
 
     useEffect(() => {
         fetchChartData();
@@ -149,6 +162,7 @@ export function useDashboardData() {
         refetch: () => {
         fetchCoreData();
         fetchSecondaryData();
+        fetchPieChartData();
         fetchChartData();
         }
     };
