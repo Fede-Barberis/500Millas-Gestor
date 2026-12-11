@@ -1,6 +1,6 @@
-import { Mail, Lock, ArrowRight, Eye, EyeOff, User2 } from "lucide-react";
+import { Mail, Lock, ArrowRight, Eye, EyeOff, User2, LoaderCircle } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { toast } from "sonner";
@@ -18,7 +18,7 @@ export default function Login() {
         password: ""
     };
 
-    const { register, handleSubmit, formState: { errors } } = useForm({
+    const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
         defaultValues: initialValues,
         resolver: yupResolver(loginSchema)
     });
@@ -26,13 +26,18 @@ export default function Login() {
     const onSubmit = async (data) => {
         try {
             const res = await loginUser(data);
-            console.log(res);
             login(res.user, res.token);
             toast.success("Inicio de sesión exitoso!");
             
             navigate('/dashboard');
         } catch (err) {
-            toast.error("Credenciales inválidas");
+            if (err.response?.status === 401) {
+                toast.error("Credenciales inválidas", { description: "Revisá el email y la contraseña." });
+            } else if (!err.response) {
+                toast.error("No se pudo conectar", { description: "Verificá tu conexión e intentá nuevamente." });
+            } else {
+                toast.error("No se pudo iniciar sesión", { description: "El servidor tuvo un problema. Intentá nuevamente." });
+            }
         }
     };
 
@@ -113,9 +118,23 @@ export default function Login() {
                         </div>
 
                         {/* Botón Login */}
-                        <button type="submit" className="w-full py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white font-semibold rounded-xl hover:from-orange-600 hover:to-red-600 transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2 group">
-                            Iniciar Sesión
-                            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                        <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            aria-busy={isSubmitting}
+                            className="w-full py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white font-semibold rounded-xl hover:from-orange-600 hover:to-red-600 transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2 group disabled:cursor-wait disabled:opacity-80"
+                        >
+                            {isSubmitting ? (
+                                <>
+                                    <LoaderCircle className="w-5 h-5 animate-spin" />
+                                    Ingresando...
+                                </>
+                            ) : (
+                                <>
+                                    Iniciar Sesión
+                                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                                </>
+                            )}
                         </button>
                     </div>
                 </form>
